@@ -63,7 +63,7 @@ class Tracker:
         self.reference = None
         self.templates = {}
         self.learned = None
-        self.message = 'Show a board in the starting position, or enter its position settings.'
+        self.message = 'Show a board in the starting position, or enter its position settings'
 
     def _accept(self, board, flipped, tiles, learn=False, assumed_turn=False, assumed_orientation=None):
         if assumed_orientation is None:
@@ -95,9 +95,9 @@ class Tracker:
                 if len(matches) == 1 or matches[0][0] + .045 < matches[1][0]:
                     _, flipped = matches[0]
                     return self._accept(self.seed.copy(), flipped, tiles, learn=True)
-                self.message = 'Set which side is at the bottom in Board settings.'
+                self.message = 'Set which side is at the bottom in Board settings'
             else:
-                self.message = 'The FEN or orientation differs from the visible board.'
+                self.message = 'The FEN or orientation differs from the visible board'
             return None
 
         opening = self._opening(tiles, occupied)

@@ -1,47 +1,86 @@
 """Native ChessVision panels, board picker, and transparent arrows."""
 import sys
+import tempfile
 from math import tanh
+from pathlib import Path
 
 import chess
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-    QSizePolicy, QVBoxLayout, QWidget,
+    QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget,
 )
 
 from .grading import RANK_GRADES
-from .art import RANK_COLORS, draw_arrow, draw_moves, draw_promotion_hints, piece_art
+from .art import RANK_COLORS, draw_arrow, draw_moves, draw_promotion_hints
 from .capture import screen_key
-from .vision import cell_to_square, square_to_cell
+
+# Graphite neutrals, one brass accent (focus and "on" states). The grade arrows carry the color.
+INK = '#ececed'
+SECONDARY = '#a9a9ae'
+MUTED = '#7c7c82'
+BRASS = '#c9a45c'
+STATUS_IDLE = '#6e6e74'
+STATUS_BUSY = '#c9a45c'
+STATUS_LIVE = '#5fa877'
+STATUS_ERROR = '#d0705a'
+
+
+def _chevron():
+    path = Path(tempfile.gettempdir()) / 'chessvision-chevron.svg'
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10">'
+           f'<path d="M2 3.5l3 3 3-3" fill="none" stroke="{SECONDARY}" stroke-width="1.5" '
+           f'stroke-linecap="round" stroke-linejoin="round"/></svg>')
+    try:
+        if not path.exists() or path.read_text() != svg:
+            path.write_text(svg)
+    except OSError:
+        return ''
+    return path.as_posix()
+
 
 STYLE = """
-QWidget#control, QWidget#demo { background: #f2f4ef; color: #1c251f; }
-QLabel { color: #222c25; font-size: 13px; }
-QLabel[role="muted"] { color: #59665e; }
-QLabel[role="section"] { font-size: 15px; font-weight: 600; }
-QLabel[role="title"] { color: #17271e; font-family: Georgia; font-size: 32px; }
-QLabel[role="notation"] { font-family: Consolas, Menlo, monospace; font-size: 15px; }
-QFrame#paper { background: #ffffff; border: 1px solid #dce2d9; border-radius: 8px; }
-QFrame#rule { background: #e3e8e1; border: 0; }
-QPushButton { padding: 5px 13px; min-height: 24px; color: #202e25; border-radius: 6px;
-              border: 1px solid #ccd6ce; background: #ffffff; font-size: 13px; }
-QPushButton:hover { background: #e8eee9; }
-QPushButton:focus, QComboBox:focus, QLineEdit:focus { border: 2px solid #50846a; }
-QPushButton:disabled { color: #738077; background: #edf0ed; border-color: #dce2da; }
-QPushButton#primary { min-height: 35px; background: #1b2c22; color: #ffffff;
-                      border-color: #1b2c22; font-size: 14px; font-weight: 600; }
-QPushButton#primary:hover { background: #304a3a; }
-QPushButton#primary:focus { border: 2px solid #649e7a; }
-QPushButton#link { background: transparent; border-color: transparent; padding-left: 2px; padding-right: 2px; }
-QPushButton#link:hover { border-color: #d5dfd6; background: #e9eee8; }
-QPushButton#link:focus { border-color: #50846a; }
-QPushButton#link:disabled { color: #869088; }
-QComboBox, QLineEdit { background: #ffffff; color: #222c25; font-size: 13px;
-    min-height: 29px; padding: 1px 7px; border: 1px solid #ccd6ce; border-radius: 5px; }
-QComboBox QAbstractItemView { background: #ffffff; color: #222c25;
-    selection-color: #17271e; selection-background-color: #e2eee5; }
+QWidget#control { background: #18181a; color: %(ink)s; }
+QLabel { color: %(ink)s; font-size: 13px; }
+QLabel[role="muted"] { color: %(muted)s; }
+QLabel[role="secondary"] { color: %(secondary)s; }
+QLabel[role="wordmark"] { font-size: 15px; font-weight: 600; }
+QLabel[role="section"] { color: %(secondary)s; font-size: 13px; font-weight: 500; }
+QLabel[role="state"] { font-size: 14px; font-weight: 500; }
+QLabel[role="notation"] { font-family: Menlo, Consolas, monospace; font-size: 13px; }
+QFrame#sheet { background: #1f1f22; border: 1px solid #2c2c30; border-radius: 12px; }
+QFrame#rule { background: #2a2a2e; border: 0; }
+QPushButton { min-height: 28px; padding: 0 10px; color: %(ink)s; border-radius: 8px;
+              border: 1px solid #333337; background: #242427; font-size: 13px; }
+QPushButton:hover { background: #2c2c30; }
+QPushButton:pressed { background: #202023; }
+QPushButton:focus, QComboBox:focus, QLineEdit:focus { border: 1px solid %(brass)s; }
+QPushButton:disabled { color: #5a5a5f; background: #1c1c1f; border-color: #262629; }
+QPushButton#primary { min-height: 36px; background: %(ink)s; color: #18181a;
+                      border-color: %(ink)s; font-size: 14px; font-weight: 500; }
+QPushButton#primary:hover { background: #ffffff; border-color: #ffffff; }
+QPushButton#primary:pressed { background: #d4d4d7; border-color: #d4d4d7; }
+QPushButton#primary:focus { border: 2px solid %(brass)s; }
+QPushButton#link, QPushButton#switch { background: transparent; border-color: transparent;
+                                      color: %(secondary)s; padding: 0 8px; }
+QPushButton#link:hover, QPushButton#switch:hover { background: #242427; color: %(ink)s; }
+QPushButton#switch:checked { background: #242427; border-color: #333337; color: %(brass)s; }
+QPushButton#link:focus, QPushButton#switch:focus { border-color: %(brass)s; }
+QPushButton#link:disabled { color: #5a5a5f; }
+QComboBox, QLineEdit { background: #1f1f22; color: %(ink)s; font-size: 13px; min-height: 28px;
+    padding: 0 8px; border: 1px solid #333337; border-radius: 8px;
+    selection-background-color: #4a3f2a; selection-color: #ffffff; }
+QComboBox:hover, QLineEdit:hover { border-color: #3d3d42; }
+QComboBox::drop-down { border: 0; width: 24px; }
+QComboBox::down-arrow { image: url(%(chevron)s); width: 10px; height: 10px; }
+QComboBox QAbstractItemView { background: #242427; color: %(ink)s; border: 1px solid #333337;
+    outline: 0; padding: 4px; selection-color: #ffffff; selection-background-color: #313135; }
+QToolTip { background: #242427; color: %(ink)s; border: 1px solid #333337; padding: 4px 8px; }
 """
+
+
+def style():
+    return STYLE % dict(ink=INK, secondary=SECONDARY, muted=MUTED, brass=BRASS, chevron=_chevron())
 
 
 def label(text, role=''):
@@ -65,21 +104,27 @@ def rule():
     return widget
 
 
-def app_icon():
-    graphic = QPixmap(128, 128)
+def icon_pixmap(size=128):
+    """Graphite tile, a quiet 3x3 corner of a board and one brass move arrow."""
+    graphic = QPixmap(size, size)
     graphic.fill(Qt.GlobalColor.transparent)
     painter = QPainter(graphic)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.scale(size / 128, size / 128)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#1b2c22'))
-    painter.drawRoundedRect(QRectF(1, 1, 126, 126), 17, 17)
+    painter.setBrush(QColor('#1c1c1f'))
+    painter.drawRoundedRect(QRectF(4, 4, 120, 120), 28, 28)
     for row in range(3):
         for col in range(3):
-            color = '#47604f' if (row + col) % 2 else '#2b4032'
-            painter.fillRect(19 + col * 30, 19 + row * 30, 30, 30, QColor(color))
-    draw_arrow(painter, QPointF(34, 94), QPointF(95, 33), 54, '#c8f2cc')
+            color = '#3a3a3f' if (row + col) % 2 else '#2a2a2e'
+            painter.fillRect(QRectF(22 + col * 28, 22 + row * 28, 28, 28), QColor(color))
+    draw_arrow(painter, QPointF(36, 92), QPointF(92, 36), 50, BRASS)
     painter.end()
-    return QIcon(graphic)
+    return graphic
+
+
+def app_icon():
+    return QIcon(icon_pixmap())
 
 
 class ColorMark(QWidget):
@@ -87,17 +132,17 @@ class ColorMark(QWidget):
         super().__init__()
         self.color = color
         self.arrow = arrow
-        self.setFixedSize(23 if arrow else 12, 18 if arrow else 12)
+        self.setFixedSize(24 if arrow else 8, 16 if arrow else 8)
 
     def paintEvent(self, _):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if self.arrow:
-            draw_arrow(painter, QPointF(2, 15), QPointF(20, 4), 21, self.color)
+            draw_arrow(painter, QPointF(3, 13), QPointF(21, 3), 20, self.color)
         else:
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QColor(self.color))
-            painter.drawEllipse(QRectF(2, 2, 8, 8))
+            painter.drawEllipse(QRectF(0, 0, 8, 8))
 
 
 class ControlWindow(QWidget):
@@ -108,48 +153,57 @@ class ControlWindow(QWidget):
         self.setObjectName('control')
         self.setWindowTitle('ChessVision')
         self.setWindowIcon(app_icon())
-        self.setFixedWidth(418)
-        self.setStyleSheet(STYLE)
+        self.setFixedWidth(420)
+        self.setStyleSheet(style())
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(23, 21, 23, 17)
-        root.setSpacing(14)
+        root.setContentsMargins(20, 20, 20, 20)
+        root.setSpacing(0)
+
         heading = QHBoxLayout()
         heading.setSpacing(12)
         mark = QLabel()
-        mark.setPixmap(self.windowIcon().pixmap(QSize(49, 49)))
+        mark.setPixmap(icon_pixmap(72))
+        mark.setFixedSize(36, 36)
+        mark.setScaledContents(True)
         heading.addWidget(mark)
         captions = QVBoxLayout()
         captions.setSpacing(0)
-        captions.addWidget(label('ChessVision', 'title'))
+        captions.addWidget(label('ChessVision', 'wordmark'))
         captions.addWidget(label('Live board analysis with Stockfish', 'muted'))
         heading.addLayout(captions)
         heading.addStretch()
         root.addLayout(heading)
+        root.addSpacing(20)
 
-        paper = QFrame()
-        paper.setObjectName('paper')
-        card = QVBoxLayout(paper)
-        card.setContentsMargins(15, 13, 15, 10)
-        card.setSpacing(7)
+        # The candidate moves read like a scoresheet: rank, move, evaluation.
+        sheet = QFrame()
+        sheet.setObjectName('sheet')
+        card = QVBoxLayout(sheet)
+        card.setContentsMargins(16, 12, 16, 4)
+        card.setSpacing(0)
         title_line = QHBoxLayout()
         title_line.addWidget(label('Candidate moves', 'section'))
         title_line.addStretch()
-        evaluation = label('White eval.', 'muted')
+        evaluation = label('Eval for White', 'muted')
         evaluation.setToolTip('Evaluation in pawns from White’s perspective. M indicates mate.')
         title_line.addWidget(evaluation)
         card.addLayout(title_line)
+        card.addSpacing(8)
         self.moves = []
         self.move_badges = []
         for index, color in enumerate(RANK_COLORS):
             card.addWidget(rule())
-            row = QHBoxLayout()
-            row.setSpacing(7)
+            line = QWidget()
+            line.setFixedHeight(40)
+            row = QHBoxLayout(line)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
             mark = ColorMark(color, arrow=True)
             row.addWidget(mark)
-            rank = label(('Best', 'Second', 'Third')[index], 'muted')
+            rank = label(('Best', 'Second', 'Third')[index], 'secondary')
             self.move_badges.append((mark, rank))
-            rank.setFixedWidth(73)
+            rank.setFixedWidth(96)
             row.addWidget(rank)
             notation = label('—', 'notation')
             row.addWidget(notation, 1)
@@ -157,51 +211,54 @@ class ControlWindow(QWidget):
             score.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(score)
             self.moves.append((notation, score))
-            card.addLayout(row)
-            card.addSpacing(2)
-        root.addWidget(paper)
+            card.addWidget(line)
+        root.addWidget(sheet)
+        root.addSpacing(20)
 
         monitor = QVBoxLayout()
         monitor.setSpacing(4)
         status_row = QHBoxLayout()
-        status_row.setSpacing(5)
-        self.light = ColorMark('#87928a')
-        self.state = label('Ready', 'section')
+        status_row.setSpacing(8)
+        self.light = ColorMark(STATUS_IDLE)
+        self.state = label('Ready', 'state')
         status_row.addWidget(self.light)
         status_row.addWidget(self.state, 1)
         monitor.addLayout(status_row)
-        self.detail = label('Open a chessboard, then start analysis.', 'muted')
+        self.detail = label('Open a chessboard, then start analysis', 'muted')
         self.detail.setWordWrap(True)
-        self.detail.setMinimumHeight(34)
+        self.detail.setMinimumHeight(36)
         self.detail.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.detail.setContentsMargins(16, 0, 0, 0)
         monitor.addWidget(self.detail)
         self.screen_settings = button('Open screen recording settings', 'link')
         self.screen_settings.hide()
         monitor.addWidget(self.screen_settings, alignment=Qt.AlignmentFlag.AlignLeft)
         root.addLayout(monitor)
+        root.addSpacing(12)
 
         self.toggle = button('Start analysis', 'primary')
         root.addWidget(self.toggle)
+        root.addSpacing(12)
+
         footer = QHBoxLayout()
+        footer.setSpacing(4)
         self.settings = button('Board settings', 'link')
         self.settings.setCheckable(True)
-        self.demo = button('Open demo board', 'link')
         footer.addWidget(self.settings)
         footer.addStretch()
-        self.eval_toggle = button('Eval bar', 'link')
+        self.eval_toggle = button('Eval bar', 'switch')
         self.eval_toggle.setCheckable(True)
         self.eval_toggle.setToolTip('Show the floating evaluation bar')
         self.eval_toggle.setAccessibleName('Evaluation bar')
-        self.eval_toggle.setStyleSheet('QPushButton:checked { background: #dcebe0; border: 1px solid #8aab94; }')
         footer.addWidget(self.eval_toggle)
-        footer.addWidget(self.demo)
         root.addLayout(footer)
 
         self.options = QWidget()
         form = QGridLayout(self.options)
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setHorizontalSpacing(9)
-        form.setVerticalSpacing(7)
+        form.setContentsMargins(0, 16, 0, 0)
+        form.setHorizontalSpacing(8)
+        form.setVerticalSpacing(8)
+        form.setColumnMinimumWidth(0, 88)
         self.orientation = QComboBox()
         for text, data in (('Auto', None), ('White at bottom', False), ('Black at bottom', True)):
             self.orientation.addItem(text, data)
@@ -212,9 +269,12 @@ class ControlWindow(QWidget):
         self.fen.setPlaceholderText('Optional full FEN')
         self.fen.setClearButtonEnabled(True)
         self.fen.setToolTip('A full FEN includes whose turn it is, castling rights, and en passant.')
+        palette = self.fen.palette()
+        palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(MUTED))
+        self.fen.setPalette(palette)
         for row, (title, control) in enumerate((('Orientation', self.orientation), ('Side to move', self.turn),
                                                 ('Position FEN', self.fen))):
-            field = label(title)
+            field = label(title, 'secondary')
             field.setBuddy(control)
             control.setAccessibleName(title)
             form.addWidget(field, row, 0)
@@ -235,7 +295,7 @@ class ControlWindow(QWidget):
         self.layout().activate()
         self.resize(self.width(), self.sizeHint().height())
 
-    def display(self, state, detail, lines=(), color='#87928a'):
+    def display(self, state, detail, lines=(), color=STATUS_IDLE):
         self.state.setText(state)
         self.detail.setText(detail)
         self.light.color = color
@@ -321,7 +381,7 @@ class EvaluationBar(QWidget):
         painter.fillRect(QRectF(meter.left(), split, meter.width(), meter.bottom() - split),
                          dark if self.flipped else light)
         painter.restore()
-        painter.strokePath(outline, QPen(QColor('#626266'), 1))
+        painter.strokePath(outline, QPen(QColor('#4a4a4f'), 1))
 
         top, bottom = ('W', 'B') if self.flipped else ('B', 'W')
         for side, y in ((top, 12), (bottom, height - 12)):
@@ -331,9 +391,9 @@ class EvaluationBar(QWidget):
 
         score_y = max(33, min(height - 33, split))
         pill = QRectF(6, score_y - 10, width - 12, 20)
-        painter.setPen(QPen(QColor('#79797b'), 1))
-        painter.setBrush(QColor('#252527'))
-        painter.drawRoundedRect(pill, 7, 7)
+        painter.setPen(QPen(QColor('#4a4a4f'), 1))
+        painter.setBrush(QColor('#1c1c1f'))
+        painter.drawRoundedRect(pill, 6, 6)
         painter.setPen(light)
         painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, self.score_text)
 
@@ -445,104 +505,24 @@ class AreaPicker(QWidget):
 
     def paintEvent(self, _):
         painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor(15, 26, 20, 60))
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.fillRect(self.rect(), QColor(12, 12, 14, 96))
         rect = self._selection()
         if not rect.isNull():
             painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Clear)
             painter.fillRect(rect, Qt.GlobalColor.transparent)
             painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
-            painter.setPen(QPen(QColor('#cafcd4'), 2))
-            painter.drawRect(rect.adjusted(0, 0, -1, -1))
-        message = QRect(20, 22, min(502, self.width() - 40), 48)
-        painter.fillRect(message, QColor('#1b2c22'))
-        painter.setPen(QColor('#ffffff'))
-        painter.drawText(message, Qt.AlignmentFlag.AlignCenter, 'Drag across the board’s outer corners  •  Esc to cancel')
-
-
-class DemoBoard(QWidget):
-    changed = Signal()
-
-    def __init__(self):
-        super().__init__()
-        self.board = chess.Board()
-        self.flipped = False
-        self.selected = None
-        self.setMinimumSize(220, 220)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.setAccessibleName('Interactive chess demo board')
-
-    def board_rect(self):
-        side = min(self.width(), self.height())
-        return QRectF((self.width() - side) / 2, (self.height() - side) / 2, side, side)
-
-    def paintEvent(self, _):
-        area = self.board_rect()
-        side = area.width() / 8
-        painter = QPainter(self)
-        for square in chess.SQUARES:
-            row, col = square_to_cell(square, self.flipped)
-            cell = QRectF(area.x() + col * side, area.y() + row * side, side, side)
-            shade = '#ede9cc' if (row + col) % 2 == 0 else '#73906c'
-            if square == self.selected:
-                shade = '#a3a742'
-            painter.fillRect(cell, QColor(shade))
-            piece = self.board.piece_at(square)
-            if piece:
-                piece_art(piece.symbol()).render(painter, cell)
-
-    def mousePressEvent(self, event):
-        area = self.board_rect()
-        if event.button() != Qt.MouseButton.LeftButton or not area.contains(event.position()):
-            return
-        square = cell_to_square(min(7, int((event.position().y() - area.y()) * 8 / area.height())),
-                                min(7, int((event.position().x() - area.x()) * 8 / area.width())), self.flipped)
-        piece = self.board.piece_at(square)
-        if piece is not None and piece.color == self.board.turn:
-            self.selected = None if self.selected == square else square
-        elif self.selected is not None:
-            move = chess.Move(self.selected, square)
-            if move not in self.board.legal_moves:
-                move = chess.Move(self.selected, square, promotion=chess.QUEEN)
-            if move in self.board.legal_moves:
-                self.board.push(move)
-                self.changed.emit()
-            self.selected = None
-        self.update()
-
-
-class DemoWindow(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.setObjectName('demo')
-        self.setWindowTitle('ChessVision · Demo board')
-        self.setWindowIcon(app_icon())
-        self.setStyleSheet(STYLE)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 14)
-        self.board = DemoBoard()
-        bar = QHBoxLayout()
-        self.turn = label('White to move', 'section')
-        bar.addWidget(self.turn, 1)
-        flip = button('Flip')
-        reset = button('Reset')
-        flip.clicked.connect(self.flip)
-        reset.clicked.connect(self.reset)
-        bar.addWidget(flip)
-        bar.addWidget(reset)
-        layout.addLayout(bar)
-        layout.addWidget(self.board, 1)
-        self.board.changed.connect(self._update_turn)
-        self.resize(526, 572)
-
-    def _update_turn(self):
-        self.turn.setText('White to move' if self.board.board.turn else 'Black to move')
-
-    def flip(self):
-        self.board.flipped = not self.board.flipped
-        self.board.update()
-
-    def reset(self):
-        self.board.board.reset()
-        self.board.selected = None
-        self._update_turn()
-        self.board.update()
+            painter.setPen(QPen(QColor(BRASS), 2))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawRect(rect.adjusted(1, 1, -1, -1))
+        text = 'Drag across the board’s outer corners    Esc to cancel'
+        font = painter.font()
+        font.setPixelSize(13)
+        painter.setFont(font)
+        width = min(painter.fontMetrics().horizontalAdvance(text) + 40, self.width() - 40)
+        message = QRectF(20, 20, width, 40)
+        painter.setPen(QPen(QColor('#333337'), 1))
+        painter.setBrush(QColor('#1c1c1f'))
+        painter.drawRoundedRect(message, 10, 10)
+        painter.setPen(QColor(INK))
+        painter.drawText(message, Qt.AlignmentFlag.AlignCenter, text)

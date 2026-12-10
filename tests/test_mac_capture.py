@@ -17,16 +17,16 @@ class CaptureTests(unittest.TestCase):
         mac_capture.reset()
         self.addCleanup(mac_capture.reset)
         with patch.object(mac_capture, '_native', return_value=receiver):
-            self.assertIs(mac_capture.pixels(10, 10, 0), mac_capture.PENDING)
+            self.assertIs(mac_capture.pixels(10, 10), mac_capture.PENDING)
             mac_capture.reset()
-            self.assertIs(mac_capture.pixels(20, 20, 0), mac_capture.PENDING)
-            _, _, _, first, callback = requests[0]
-            _, _, _, second, _ = requests[1]
+            self.assertIs(mac_capture.pixels(20, 20), mac_capture.PENDING)
+            _, _, first, callback = requests[0]
+            _, _, second, _ = requests[1]
             bgra = (ctypes.c_ubyte * 4)(13, 22, 90, 255)
             callback(first, ctypes.addressof(bgra), 1, 1, None)
-            self.assertIs(mac_capture.pixels(20, 20, 0), mac_capture.PENDING)
+            self.assertIs(mac_capture.pixels(20, 20), mac_capture.PENDING)
             callback(second, ctypes.addressof(bgra), 1, 1, None)
-            self.assertEqual(mac_capture.pixels(20, 20, 0).tolist(), [[[13, 22, 90]]])
+            self.assertEqual(mac_capture.pixels(20, 20).tolist(), [[[13, 22, 90]]])
 
     @unittest.skipUnless(sys.platform == 'darwin', 'macOS monitor labels')
     def test_display_keys_distinguish_identical_monitors(self):

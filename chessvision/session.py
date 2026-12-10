@@ -47,7 +47,7 @@ class BoardSession:
             self.last = None
             self.rect = None
             self.stable_position = None
-            return Scan(frame.screen, None, None, 'Searching for a visible chessboard.', False)
+            return Scan(frame.screen, None, None, 'Searching for a visible chessboard', False)
 
         tiles = read_tiles(image, rect)
         # Keep the confirmed chess state even if the app window moved to another display.
@@ -62,5 +62,5 @@ class BoardSession:
         self.rect, self.screen, self.shape = rect, frame.screen, image.shape
         message = self.tracker.message
         if self.stable_position is None and self.last is tiles:
-            message = 'Checking the board position.'
+            message = 'Checking the board position'
         return Scan(frame.screen, frame.logical_rect(rect), self.stable_position, message, True)

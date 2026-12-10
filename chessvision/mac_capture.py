@@ -27,12 +27,10 @@ def _native():
         function = getattr(library, name)
         function.restype = c.c_bool
         function.argtypes = ()
-    library.cv_window_number.restype = c.c_uint32
-    library.cv_window_number.argtypes = (c.c_void_p,)
     library.cv_present_overlay.restype = None
     library.cv_present_overlay.argtypes = (c.c_void_p,)
     library.cv_capture.restype = None
-    library.cv_capture.argtypes = (c.c_double, c.c_double, c.c_uint32, c.c_uint64, CALLBACK)
+    library.cv_capture.argtypes = (c.c_double, c.c_double, c.c_uint64, CALLBACK)
     return library
 
 
@@ -46,10 +44,6 @@ def request_access():
 
 def pointer_down():
     return _native().cv_mouse_down()
-
-
-def window_number(widget):
-    return _native().cv_window_number(int(widget.winId()))
 
 
 def present_overlay(widget):
@@ -82,10 +76,10 @@ def reset():
         _result = PENDING
 
 
-def pixels(x, y, demo_window):
+def pixels(x, y):
     """Return an image, a failure or PENDING while the Apple callback is in flight."""
     global _token, _request, _result
-    key = (x, y, demo_window)
+    key = (x, y)
     with _lock:
         if _request and _request[0] == key:
             if _result is not PENDING:
@@ -101,5 +95,5 @@ def pixels(x, y, demo_window):
         request_token = _token
         _request = (key, monotonic())
         _result = PENDING
-    _native().cv_capture(x, y, demo_window, request_token, _received)
+    _native().cv_capture(x, y, request_token, _received)
     return PENDING

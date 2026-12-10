@@ -57,11 +57,11 @@ def draw_arrow(painter, source, target, cell, color, offset=0):
     shaft = tip - unit * min(cell * .38, length * .35)
     head = shaft - unit * (cell * .045)
     points = QPolygonF([tip, head + normal * (cell * .17), head - normal * (cell * .17)])
-    painter.setPen(QPen(QColor('#202622'), cell * .168, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    painter.setPen(QPen(QColor('#1c1c1f'), cell * .168, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
     painter.drawLine(start, shaft)
     painter.setPen(QPen(QColor(color), cell * .116, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
     painter.drawLine(start, shaft)
-    painter.setPen(QPen(QColor('#202622'), max(1, cell * .035)))
+    painter.setPen(QPen(QColor('#1c1c1f'), max(1, cell * .035)))
     painter.setBrush(QColor(color))
     painter.drawPolygon(points)
 
@@ -106,7 +106,7 @@ def draw_promotion_hints(painter, promotions, width, height, flipped, colors=RAN
     block_height = len(labels) * row_height
     y = padding if row == 0 else height - padding - block_height
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(QColor('#17231d'))
+    painter.setBrush(QColor('#1c1c1f'))
     painter.drawRoundedRect(QRectF(x, y, box_width, block_height), padding, padding)
     for rank, text in labels:
         painter.setPen(Qt.PenStyle.NoPen)

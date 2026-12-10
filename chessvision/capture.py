@@ -31,16 +31,15 @@ def screen_key(screen):
     return screen.name()
 
 
-def capture(screen, demo=None):
+def capture(screen):
     geometry = screen.geometry()
     if sys.platform == 'win32':
         from .win_capture import desktop_pixels
         pixels = desktop_pixels(geometry.x(), geometry.y())
     elif sys.platform == 'darwin' and QGuiApplication.platformName() == 'cocoa':
         from . import mac_capture
-        demo_number = mac_capture.window_number(demo) if demo is not None and demo.isVisible() else 0
         center = geometry.center()
-        pixels = mac_capture.pixels(center.x(), center.y(), demo_number)
+        pixels = mac_capture.pixels(center.x(), center.y())
         if pixels is mac_capture.PENDING:
             return CAPTURE_PENDING
     else:

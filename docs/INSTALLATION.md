@@ -22,17 +22,13 @@ Start analysis or enable the evaluation bar. If prompted, open System Settings â
 
 This access lets the app read the chessboard on your display. Keep the installed copy in a consistent location so you can identify the correct entry in System Settings.
 
-## 5. Try the demo
+## 5. Use a website or another chess app
 
-Select **Open demo board**, then **Start analysis**. Recommendations should appear over the board once a position is recognized. Move a piece and wait for the next stable position and analysis.
-
-## 6. Use a website or another chess app
-
-Open a supported flat 2D board and keep it fully visible on one display. Start ChessVision analysis, then switch back to the board. Use **Select board area** if auto-detection chooses the wrong area. Choose **Use auto-detect** when you want automatic relocation again.
+Open a supported flat 2D board and keep it fully visible on one display. Start ChessVision analysis, then switch back to the board. Recommendations appear over the board once a position is recognized and update after each stable move. Use **Select board area** if auto-detection chooses the wrong area. Choose **Use auto-detect** when you want automatic relocation again.
 
 For Black at the bottom or a game already in progress, check Board settings if the displayed orientation or side to move is incorrect. A complete FEN resolves move-history information that the image cannot supply.
 
-## 7. Enable the evaluation bar
+## 6. Enable the evaluation bar
 
 Select **Eval bar**. It starts scoring even with arrows hidden. Drag it to a convenient location. With the bar enabled, **Show arrows** and **Hide arrows** control the recommendations independently. Turn the bar and arrows off to stop analysis.
 

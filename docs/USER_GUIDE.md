@@ -5,13 +5,13 @@ ChessVision reads a visible 2D chessboard, analyzes it with Stockfish, and draws
 ## Start analysis
 
 1. Unzip the download and open **ChessVision.app**. You can move it to Applications before launching it.
-2. Open a flat chessboard in a browser or desktop app. For a first try, choose **Open demo board**.
+2. Open a flat chessboard in a browser or desktop app.
 3. Click **Start analysis**. If macOS asks for permission, allow ChessVision in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit and reopen ChessVision. Click **Start analysis** again.
 4. The panel lists the moves in engine rank order. Dark green marks Best, bright green marks Excellent or Good, dark blue marks Great, and light blue marks Brilliant. An unclassified second move is gray and an unclassified third move is orange. ChessVision shows a quick first ranking while Stockfish finishes its search. The arrows can change as the ranking settles. They update as you move pieces, including when the chess window is in macOS full screen. **Stop analysis** clears the arrows and stops capture when the eval bar is off. For a promotion, the board and candidate list name the piece to select. Match the label color to the arrow.
 
 5. Click **Eval bar** to show or hide the floating evaluation bar. Turning the bar on starts scoring the visible board, even with arrows off. Use **Show arrows** or **Hide arrows** independently while the bar is on. Turn both off to stop capture. Drag the bar to move it. The light and dark sections grow as White or Black gains an advantage. Positive scores favor White, negative scores favor Black, and M indicates a forced mate. The bar shows a dash while it waits for a current evaluation.
 
-Frames are processed in memory on your Mac. ChessVision's panel and arrow overlay are excluded from its screen capture. Its demo board stays visible to the detector. If the system blocks the first launch, use **Open Anyway** under **System Settings → Privacy & Security** for this locally signed build.
+Frames are processed in memory on your Mac. ChessVision's panel and arrow overlay are excluded from its screen capture. If the system blocks the first launch, use **Open Anyway** under **System Settings → Privacy & Security** for this locally signed build.
 
 ## Move colors
 

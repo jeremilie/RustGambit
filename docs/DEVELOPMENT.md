@@ -55,7 +55,7 @@ The app includes Python dependencies and the selected Stockfish binary. Include 
 | Path | Responsibility |
 | --- | --- |
 | `chessvision/app.py` | Capture, recognition, analysis, and UI coordination |
-| `chessvision/views.py` | Control panel, arrows, evaluation bar, demo board, and area selection |
+| `chessvision/views.py` | Control panel, arrows, evaluation bar, and area selection |
 | `chessvision/vision.py` | Board location and square recognition |
 | `chessvision/position.py` | Chess state reconstruction and legal move tracking |
 | `chessvision/session.py` | Stable frame handling |

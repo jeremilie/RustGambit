@@ -14,7 +14,7 @@ A macOS chess analysis assistant that reads a visible chessboard, suggests moves
 - White and Black orientations, board relocation, and macOS fullscreen overlay support.
 - Promotion hints naming the recommended queen, rook, bishop, or knight.
 - A draggable evaluation bar with a numeric score and light/dark advantage display.
-- Independent arrow and evaluation controls, plus a demo board and manual board selection.
+- Independent arrow and evaluation controls, plus manual board selection.
 - Recognition of positions already in progress, with orientation, turn, and FEN overrides.
 
 Recognition depends on the board theme and visibility. Keep a flat, axis-aligned 8×8 board fully visible on one display. When a screenshot leaves the turn or move history uncertain, use Board settings to supply those details.

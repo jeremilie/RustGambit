@@ -7,7 +7,7 @@ from threading import Event
 
 import chess
 import numpy as np
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QCursor, QDesktopServices
 from PySide6.QtWidgets import QApplication, QFileDialog
 
@@ -15,7 +15,8 @@ from .art import standard_templates
 from .capture import CAPTURE_PENDING, capture, ensure_screen_access, pointer_down, reset_capture, screen_key
 from .engine import Engine, find_engine
 from .session import BoardSession
-from .views import AreaPicker, ArrowOverlay, ControlWindow, DemoWindow, EvaluationBar
+from .views import (AreaPicker, ArrowOverlay, ControlWindow, EvaluationBar,
+                    STATUS_BUSY, STATUS_ERROR, STATUS_LIVE)
 
 LOG = logging.getLogger(__name__)
 
@@ -39,7 +40,6 @@ class ChessVision:
         self.eval_bar_placed = False
         self.window.eval_toggle.toggled.connect(self._toggle_eval_bar)
         self.app.applicationStateChanged.connect(self._raise_eval_bar)
-        self.demo = None
         self.pickers = []
         self.pinned = None
         self.learned = None
@@ -63,7 +63,6 @@ class ChessVision:
         self.timer.setInterval(16)
         self.timer.timeout.connect(self._tick)
         self.window.toggle.clicked.connect(self._toggle)
-        self.window.demo.clicked.connect(self._demo_board)
         self.window.pick.clicked.connect(self._select_area)
         self.window.clear_area.clicked.connect(self._clear_area)
         self.window.screen_settings.clicked.connect(self._screen_settings)
@@ -118,7 +117,7 @@ class ChessVision:
                     raise ValueError('Enter all six FEN fields for a legal standard chess position.')
             except ValueError:
                 self.window.display('Check the FEN', 'Enter all six FEN fields for a legal standard chess position.',
-                                    color='#bf6940')
+                                    color=STATUS_ERROR)
                 return
         self.generation += 1
         self.session = BoardSession(self.templates, self.window.orientation.currentData(),
@@ -132,8 +131,8 @@ class ChessVision:
         self.eval_only = eval_only
         self._update_analysis_button()
         self.window.screen_settings.hide()
-        self.window.display('Searching for a board', 'Keep the whole board visible on one display.',
-                            color='#bd8537')
+        self.window.display('Searching for a board', 'Keep the whole board visible on one display',
+                            color=STATUS_BUSY)
         self.overlay.hide()
         self.timer.start()
 
@@ -150,7 +149,7 @@ class ChessVision:
         self.overlay.hide()
         self.eval_bar.set_evaluation()
         self.window.toggle.setText('Start analysis')
-        self.window.display('Ready', 'Open a chessboard, then start analysis.')
+        self.window.display('Ready', 'Open a chessboard, then start analysis')
 
     def _toggle(self):
         if self.session:
@@ -169,19 +168,19 @@ class ChessVision:
         try:
             if not ensure_screen_access():
                 self.window.display('Screen recording permission required',
-                                    'Allow ChessVision in Screen & System Audio Recording, then reopen it.',
-                                    color='#bf6940')
+                                    'Allow ChessVision in Screen & System Audio Recording, then reopen it',
+                                    color=STATUS_ERROR)
                 self.window.screen_settings.show()
                 return
         except OSError:
             LOG.exception('Unable to load macOS capture bridge')
-            self.window.display('Screen capture unavailable', 'Reopen ChessVision from the extracted app.',
-                                color='#bf6940')
+            self.window.display('Screen capture unavailable', 'Reopen ChessVision from the extracted app',
+                                color=STATUS_ERROR)
             return
         if not self.engine.path:
             path, _ = QFileDialog.getOpenFileName(self.window, 'Locate Stockfish', '', 'Programs (*.exe);;All files (*)')
             if not path:
-                self.window.display('Stockfish needed', 'Place Stockfish in the engine folder or select it when starting.')
+                self.window.display('Stockfish needed', 'Place Stockfish in the engine folder or select it when starting')
                 return
             self.engine.path = path
         self._start(eval_only)
@@ -223,7 +222,7 @@ class ChessVision:
         if self._resume_after_selection:
             self._start(self._selection_eval_only)
         elif self.pinned:
-            self.window.display('Board area selected', 'Start analysis with the board in the selected area.')
+            self.window.display('Board area selected', 'Start analysis with the board in the selected area')
 
     def _clear_area(self):
         self.pinned = None
@@ -231,21 +230,7 @@ class ChessVision:
         if self.session:
             self._reconfigure()
         else:
-            self.window.display('Ready', 'Open a chessboard, then start analysis.')
-
-    def _demo_board(self):
-        if self.demo is None:
-            self.demo = DemoWindow()
-            screen = self.window.screen()
-            usable = screen.availableGeometry()
-            x = max(usable.left() + 10, self.window.x() - self.demo.width() - 20)
-            y = max(usable.top() + 28, min(self.window.y(), usable.bottom() - 420))
-            self.demo.resize(min(self.demo.width(), usable.width() - 26),
-                             min(self.demo.height(), usable.height() - 55))
-            self.demo.move(x, y)
-        self.demo.show()
-        self.demo.raise_()
-        self.demo.activateWindow()
+            self.window.display('Ready', 'Open a chessboard, then start analysis')
 
     def _take_frame(self):
         screens = self.app.screens()
@@ -258,7 +243,7 @@ class ChessVision:
                 return None
             monitor = screens[self.monitor_index % len(screens)]
             self.monitor_index += 1
-        frame = capture(monitor, self.demo)
+        frame = capture(monitor)
         self.pending_display = screen_key(monitor) if frame is CAPTURE_PENDING else None
         if frame is CAPTURE_PENDING:
             return CAPTURE_PENDING
@@ -292,7 +277,7 @@ class ChessVision:
         except Exception:
             LOG.exception('Screen analysis failed')
             self._stop()
-            self.window.display('Screen analysis failed', 'Try restarting analysis after moving the board.', color='#bf6940')
+            self.window.display('Screen analysis failed', 'Try restarting analysis after moving the board', color=STATUS_ERROR)
             return
         if self.session.tracker.learned is not None:
             self.learned = self.session.tracker.learned
@@ -308,7 +293,7 @@ class ChessVision:
             self.confirmed = None
             self.overlay.hide()
             title = 'Board detected' if result.found else 'Searching for a board'
-            self.window.display(title, result.message, color='#bd8537')
+            self.window.display(title, result.message, color=STATUS_BUSY)
             return
         position = result.position
         key = (position.board.fen(en_passant='fen'), position.promotion_moves)
@@ -333,8 +318,8 @@ class ChessVision:
             self.engine.close()
             if job.generation == self.generation:
                 self._stop()
-                self.window.display('Stockfish could not run', 'Check that the engine supports this computer.',
-                                    color='#bf6940')
+                self.window.display('Stockfish could not run', 'Check that the engine supports this computer',
+                                    color=STATUS_ERROR)
             return
         if job.generation == self.generation and not job.cancelled.is_set():
             self.cached = (job.key, lines)
@@ -372,21 +357,21 @@ class ChessVision:
             if not self.eval_only:
                 self.overlay.present(geometry, lines, position.flipped, choices_only=bool(position.promotion_moves))
             if lines:
-                detail = ('Pick the first-ranked promotion piece.' if position.promotion_moves
-                          else assumption or ('Evaluation bar active.' if self.eval_only else
-                                              'Arrows are shown on the detected board.'))
+                detail = ('Pick the first-ranked promotion piece' if position.promotion_moves
+                          else assumption or ('Evaluation bar active' if self.eval_only else
+                                              'Arrows are shown on the detected board'))
                 if preview:
-                    detail = 'Refining moves…' + (' ' + assumption if assumption else '')
-                self.window.display(turn, detail, lines, '#258854')
+                    detail = 'Refining moves' + (' · ' + assumption if assumption else '')
+                self.window.display(turn, detail, lines, STATUS_LIVE)
             elif position.board.legal_moves:
-                self.window.display('Waiting for engine moves', 'Stockfish returned no usable line.', color='#bd8537')
+                self.window.display('Waiting for engine moves', 'Stockfish returned no usable line', color=STATUS_BUSY)
                 self.cached = None
             else:
                 result = 'Checkmate' if position.board.is_checkmate() else 'Stalemate'
-                self.window.display(result, assumption or 'There are no legal moves.', color='#258854')
+                self.window.display(result, assumption or 'There are no legal moves', color=STATUS_LIVE)
         else:
             self.overlay.hide()
-            self.window.display('Analyzing position', turn + ' · Stockfish is comparing moves.', color='#bd8537')
+            self.window.display('Analyzing position', turn + ' · Stockfish is comparing moves', color=STATUS_BUSY)
 
     def _tick(self):
         if self.session is None:
@@ -420,13 +405,11 @@ class ChessVision:
                 self.eval_bar.set_evaluation(flipped=self.eval_bar.flipped)
                 self.confirmed = None
                 self.overlay.hide()
-                self.window.display('Screen unavailable', 'Check the display connection or use auto-detect.',
-                                    color='#bd8537')
+                self.window.display('Screen unavailable', 'Check the display connection or use auto-detect',
+                                    color=STATUS_BUSY)
 
     def _close_window(self):
         self._stop()
-        if self.demo is not None:
-            self.demo.close()
         for picker in self.pickers:
             picker.close()
         self.app.quit()
@@ -446,6 +429,7 @@ def main():
     app = QApplication(sys.argv)
     app.setApplicationName('ChessVision')
     app.setApplicationDisplayName('ChessVision')
+    app.styleHints().setColorScheme(Qt.ColorScheme.Dark)
     controller = ChessVision(app)
     controller.show()
     return app.exec()

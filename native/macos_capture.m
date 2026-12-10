@@ -21,12 +21,6 @@ bool cv_mouse_down(void) {
     return CGEventSourceButtonState(kCGEventSourceStateCombinedSessionState, kCGMouseButtonLeft);
 }
 
-uint32_t cv_window_number(void *handle) {
-    if (!handle) return 0;
-    NSView *view = (__bridge NSView *)handle;
-    return view.window.windowNumber > 0 ? (uint32_t)view.window.windowNumber : 0;
-}
-
 void cv_present_overlay(void *handle) {
     NSWindow *window = ((__bridge NSView *)handle).window;
     if (!window) return;
@@ -92,7 +86,7 @@ static void capture_image(SCContentFilter *filter, CGDirectDisplayID display, NS
     }];
 }
 
-void cv_capture(double x, double y, uint32_t demo_window, uint64_t token, CaptureDone done) {
+void cv_capture(double x, double y, uint64_t token, CaptureDone done) {
     @autoreleasepool {
         CGDirectDisplayID display = 0;
         uint32_t count = 0;
@@ -100,7 +94,7 @@ void cv_capture(double x, double y, uint32_t demo_window, uint64_t token, Captur
             done(token, NULL, 0, 0, "Display is unavailable");
             return;
         }
-        NSString *key = [NSString stringWithFormat:@"%u:%u", display, demo_window];
+        NSString *key = [NSString stringWithFormat:@"%u", display];
         SCContentFilter *cached;
         @synchronized([SCContentFilter class]) {
             if (!filters) filters = [NSMutableDictionary dictionary];
@@ -135,21 +129,18 @@ void cv_capture(double x, double y, uint32_t demo_window, uint64_t token, Captur
                     }
                 }
 
-                SCWindow *demo = nil;
                 NSMutableArray<SCWindow *> *own_windows = [NSMutableArray array];
                 for (SCWindow *window in content.windows) {
                     if (window.owningApplication.processID != getpid() &&
                         ![window.owningApplication.bundleIdentifier isEqualToString:@"org.chessvision.desktop"]) continue;
-                    if (window.windowID == demo_window) demo = window;
-                    else [own_windows addObject:window];
+                    [own_windows addObject:window];
                 }
 
                 SCContentFilter *filter = excludesSelf
-                    ? [[SCContentFilter alloc] initWithDisplay:screen excludingApplications:excluded
-                                            exceptingWindows:demo ? @[demo] : @[]]
+                    ? [[SCContentFilter alloc] initWithDisplay:screen excludingApplications:excluded exceptingWindows:@[]]
                     : [[SCContentFilter alloc] initWithDisplay:screen excludingWindows:own_windows];
 
-                if (excludesSelf && (!demo_window || demo)) {
+                if (excludesSelf) {
                     @synchronized([SCContentFilter class]) {
                         if (filters.count >= 12) [filters removeAllObjects];
                         filters[key] = filter;
