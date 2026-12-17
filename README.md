@@ -7,7 +7,7 @@
 RustGambit reads a 2D chessboard on your screen and draws Stockfish's top three moves over it as arrows. Clicks pass through the arrows to the board underneath. A separate evaluation bar, which you can drag anywhere, shows the score from White's side. Screen capture, board recognition and analysis all run on your computer. Use it for practice and analysis, such as games against bots, and only where the rules allow engine help.
 
 <p align="center">
-  <img src="docs/screenshots/overlay.png" alt="RustGambit drawing its three best moves as green arrows on a chessboard, with the evaluation bar on the left and the move list panel on the right">
+  <img src="docs/screenshots/overlay.png" width="560" alt="RustGambit drawing its three best moves as green arrows on a chessboard, with the evaluation bar on the left">
 </p>
 
 ## Quick start
