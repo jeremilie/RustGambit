@@ -7,8 +7,7 @@
 RustGambit reads a 2D chessboard on your screen and draws Stockfish's top three moves over it as arrows. Clicks pass through the arrows to the board underneath. A separate evaluation bar, which you can drag anywhere, shows the score from White's side. Screen capture, board recognition and analysis all run on your computer. Use it for practice and analysis, such as games against bots, and only where the rules allow engine help.
 
 <p align="center">
-  <img src="docs/screenshots/analysis.png" width="300" alt="RustGambit panel listing three ranked candidate moves with their evaluations">
-  <img src="docs/screenshots/settings.png" width="300" alt="RustGambit board settings for bottom color, side to move and FEN">
+  <img src="docs/screenshots/overlay.png" alt="RustGambit drawing its three best moves as green arrows on a chessboard, with the evaluation bar on the left and the move list panel on the right">
 </p>
 
 ## Quick start
@@ -48,6 +47,11 @@ cargo run --release --locked
 Set `STOCKFISH_PATH` to an executable to override discovery. On macOS use `export STOCKFISH_PATH="/absolute/path/to/stockfish"`. RustGambit also checks beside the executable, the app bundle, a local `engine/` folder, standard Homebrew locations and PATH.
 
 ## Use the desktop app
+
+<p align="center">
+  <img src="docs/screenshots/analysis.png" width="300" alt="RustGambit panel listing three ranked candidate moves with their evaluations">
+  <img src="docs/screenshots/settings.png" width="300" alt="RustGambit board settings for bottom color, side to move and FEN">
+</p>
 
 1. Show a flat, unobstructed chessboard on one display. Select **Start analysis**. On macOS, allow Screen & System Audio Recording for the app or terminal host, then quit and reopen it. The renamed app may need fresh permission.
 2. The first ranking updates when the engine finishes. Match the colored arrows to the candidate list. For promotions the board and list name the piece. The vertical promotion chooser restricts analysis to available promotion moves.
