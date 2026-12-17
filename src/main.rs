@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod capture;
 mod engine;
+mod interface;
 mod overlay;
 mod session;
 #[cfg(test)]
@@ -8,9 +9,7 @@ mod tests;
 mod tracker;
 mod vision;
 use eframe::egui::*;
-use overlay::color;
 use session::{Display, Session};
-use shakmaty::Color;
 use tracker::Settings;
 
 #[derive(Default)]
@@ -23,125 +22,9 @@ struct App {
     active: Option<Session>,
     view: Display,
     denied: bool,
+    board_settings: bool,
 }
 impl App {
-    fn controls(&mut self, ui: &mut Ui, restart: &mut bool, gold: Color32) {
-        ui.spacing_mut().item_spacing = vec2(10., 10.);
-        ui.spacing_mut().interact_size.y = 30.;
-        ui.visuals_mut().override_text_color = Some(color(0xd6d9dd));
-        ui.horizontal(|ui| {
-            ui.heading(RichText::new("RustGambit").size(25.).strong());
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.small("STOCKFISH   /   LOCAL");
-            });
-        });
-        ui.add_space(4.);
-        Frame::new()
-            .fill(color(0x24272c))
-            .corner_radius(12)
-            .inner_margin(14)
-            .show(ui, |ui| {
-                ui.label(RichText::new("Candidate moves").color(gold).strong());
-                for i in 0..3 {
-                    ui.separator();
-                    ui.horizontal(|ui| {
-                        ui.set_min_height(32.);
-                        ui.small(format!("0{}", i + 1));
-                        if let Some(l) = self.view.lines.get(i).filter(|_| self.arrows) {
-                            let (dot, _) = ui.allocate_exact_size(vec2(12., 12.), Sense::hover());
-                            ui.painter().circle_filled(dot.center(), 6., color(l.color));
-                            ui.label(
-                                RichText::new(format!("{} {}", l.san, l.promotion))
-                                    .strong()
-                                    .size(17.),
-                            );
-                            ui.label(l.grade);
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                ui.monospace(&l.score);
-                            });
-                        } else {
-                            ui.label("—");
-                        }
-                    });
-                }
-            });
-        ui.label(if self.view.status.is_empty() {
-            "Ready · Show a visible chessboard"
-        } else {
-            &self.view.status
-        });
-        if self.denied && ui.link("Open screen recording settings").clicked() {
-            let _ = std::process::Command::new("open")
-                .arg(
-                    "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
-                )
-                .status();
-        }
-        ui.horizontal(|ui| {
-            let title = match (self.arrows, self.eval) {
-                (true, true) => "Hide arrows",
-                (false, true) => "Show arrows",
-                (true, false) => "Stop analysis",
-                _ => "Start analysis",
-            };
-            if ui
-                .add_sized(
-                    [ui.available_width() - 114., 40.],
-                    Button::new(RichText::new(title).strong().color(Color32::BLACK)).fill(gold),
-                )
-                .clicked()
-            {
-                self.arrows = !self.arrows
-            }
-            if ui
-                .add_sized([104., 40.], Button::new("Eval bar").selected(self.eval))
-                .clicked()
-            {
-                self.eval = !self.eval;
-            }
-        });
-        ui.separator();
-        CollapsingHeader::new("Board settings")
-            .default_open(true)
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label("Bottom");
-                    ui.selectable_value(&mut self.settings.flip, None, "Auto");
-                    ui.selectable_value(&mut self.settings.flip, Some(false), "White");
-                    ui.selectable_value(&mut self.settings.flip, Some(true), "Black");
-                });
-                ui.horizontal(|ui| {
-                    ui.label("Turn");
-                    ui.selectable_value(&mut self.settings.turn, None, "Auto");
-                    ui.selectable_value(&mut self.settings.turn, Some(Color::White), "White");
-                    ui.selectable_value(&mut self.settings.turn, Some(Color::Black), "Black");
-                });
-                ui.add(
-                    TextEdit::singleline(&mut self.settings.fen)
-                        .hint_text("Position FEN (optional)")
-                        .desired_width(f32::INFINITY),
-                );
-                ui.horizontal(|ui| {
-                    if ui.button("Apply").clicked() {
-                        *restart = true
-                    }
-                    if ui.button("Select board area").clicked() {
-                        self.picking = true;
-                        *restart = true
-                    }
-                    if ui
-                        .add_enabled(self.fixed.is_some(), Button::new("Use auto-detect"))
-                        .clicked()
-                    {
-                        self.fixed = None;
-                        *restart = true
-                    }
-                });
-                ui.small(
-                    "Apply changes to restart tracking. FEN supplies the turn and move rights.",
-                );
-            });
-    }
     fn reset(&mut self) {
         self.active = None;
         self.view = Display::default();
@@ -176,11 +59,11 @@ impl eframe::App for App {
             session.poll(&mut self.view)
         }
         let mut restart = false;
-        let gold = color(0xecc883);
+
         CentralPanel::default()
-            .frame(Frame::new().fill(color(0x191b1e)).inner_margin(20))
+            .frame(Frame::new().fill(interface::PAPER).inner_margin(24))
             .show(ctx, |ui| {
-                self.controls(ui, &mut restart, gold);
+                self.controls(ui, &mut restart);
             });
         if self.picking {
             overlay::picker(ctx, &mut self.picking, &mut self.fixed)
@@ -228,8 +111,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_icon(icon)
-            .with_inner_size([430., 650.])
-            .with_min_inner_size([420., 640.])
+            .with_inner_size([440., 640.])
+            .with_min_inner_size([400., 560.])
             .with_transparent(true),
         ..Default::default()
     };
@@ -237,7 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "RustGambit",
         options,
         Box::new(|cc| {
-            cc.egui_ctx.set_theme(Theme::Dark);
+            interface::configure(&cc.egui_ctx);
             Ok(Box::<App>::default())
         }),
     )?;

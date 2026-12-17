@@ -15,3 +15,5 @@ The application is distributed under the GNU GPL v3 or later. See [LICENSE](LICE
 The original icon artwork, labeled screenshot, and chesscom_shapes.npz are preserved from the original repository. The standard templates and synthetic fixtures were generated once using the original renderer with NumPy 2.2.6, OpenCV 4.12.0.88 and Qt/PySide6 6.10.3. These tools are not shipped or used at runtime.
 
 Cargo.lock records dependency versions. Before redistributing binaries collect all applicable copyright and license notices, including transitive crates and fonts, and provide corresponding source for the distributed GPL components. If bundling an engine, include the matching engine notices and make its exact corresponding source available. The macOS packaging script copies the selected engine's AUTHORS, Copying.txt and README.md.
+
+Geist, embedded in the desktop interface, is copyright 2024 The Geist Project Authors and licensed under the SIL Open Font License 1.1. The license is preserved in assets/fonts/OFL.txt and copied into macOS bundles.

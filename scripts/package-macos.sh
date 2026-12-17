@@ -11,6 +11,8 @@ res="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$res"
 cp target/release/rustgambit "$app/Contents/MacOS/"
 cp assets/RustGambit.icns LICENSE THIRD_PARTY_NOTICES.md "$res/"
+mkdir -p "$res/notices/geist"
+cp assets/fonts/OFL.txt "$res/notices/geist/"
 if [[ -n "${STOCKFISH_PATH:-}" ]]; then
     test -x "$STOCKFISH_PATH"
     mkdir -p "$res/engine" "$res/notices/stockfish"
