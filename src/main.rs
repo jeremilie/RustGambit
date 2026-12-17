@@ -28,6 +28,7 @@ impl App {
     fn controls(&mut self, ui: &mut Ui, restart: &mut bool, gold: Color32) {
         ui.spacing_mut().item_spacing = vec2(10., 10.);
         ui.spacing_mut().interact_size.y = 30.;
+        ui.visuals_mut().override_text_color = Some(color(0xd6d9dd));
         ui.horizontal(|ui| {
             ui.heading(RichText::new("RustGambit").size(25.).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -47,7 +48,8 @@ impl App {
                         ui.set_min_height(32.);
                         ui.small(format!("0{}", i + 1));
                         if let Some(l) = self.view.lines.get(i).filter(|_| self.arrows) {
-                            ui.colored_label(color(l.color), "●");
+                            let (dot, _) = ui.allocate_exact_size(vec2(12., 12.), Sense::hover());
+                            ui.painter().circle_filled(dot.center(), 6., color(l.color));
                             ui.label(
                                 RichText::new(format!("{} {}", l.san, l.promotion))
                                     .strong()
@@ -91,45 +93,54 @@ impl App {
             {
                 self.arrows = !self.arrows
             }
-            ui.toggle_value(&mut self.eval, "Eval bar");
+            if ui
+                .add_sized([104., 40.], Button::new("Eval bar").selected(self.eval))
+                .clicked()
+            {
+                self.eval = !self.eval;
+            }
         });
         ui.separator();
-        CollapsingHeader::new("Board settings").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label("Bottom");
-                ui.selectable_value(&mut self.settings.flip, None, "Auto");
-                ui.selectable_value(&mut self.settings.flip, Some(false), "White");
-                ui.selectable_value(&mut self.settings.flip, Some(true), "Black");
+        CollapsingHeader::new("Board settings")
+            .default_open(true)
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Bottom");
+                    ui.selectable_value(&mut self.settings.flip, None, "Auto");
+                    ui.selectable_value(&mut self.settings.flip, Some(false), "White");
+                    ui.selectable_value(&mut self.settings.flip, Some(true), "Black");
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Turn");
+                    ui.selectable_value(&mut self.settings.turn, None, "Auto");
+                    ui.selectable_value(&mut self.settings.turn, Some(Color::White), "White");
+                    ui.selectable_value(&mut self.settings.turn, Some(Color::Black), "Black");
+                });
+                ui.add(
+                    TextEdit::singleline(&mut self.settings.fen)
+                        .hint_text("Position FEN (optional)")
+                        .desired_width(f32::INFINITY),
+                );
+                ui.horizontal(|ui| {
+                    if ui.button("Apply").clicked() {
+                        *restart = true
+                    }
+                    if ui.button("Select board area").clicked() {
+                        self.picking = true;
+                        *restart = true
+                    }
+                    if ui
+                        .add_enabled(self.fixed.is_some(), Button::new("Use auto-detect"))
+                        .clicked()
+                    {
+                        self.fixed = None;
+                        *restart = true
+                    }
+                });
+                ui.small(
+                    "Apply changes to restart tracking. FEN supplies the turn and move rights.",
+                );
             });
-            ui.horizontal(|ui| {
-                ui.label("Turn");
-                ui.selectable_value(&mut self.settings.turn, None, "Auto");
-                ui.selectable_value(&mut self.settings.turn, Some(Color::White), "White");
-                ui.selectable_value(&mut self.settings.turn, Some(Color::Black), "Black");
-            });
-            ui.add(
-                TextEdit::singleline(&mut self.settings.fen)
-                    .hint_text("Position FEN (optional)")
-                    .desired_width(f32::INFINITY),
-            );
-            ui.horizontal(|ui| {
-                if ui.button("Apply").clicked() {
-                    *restart = true
-                }
-                if ui.button("Select board area").clicked() {
-                    self.picking = true;
-                    *restart = true
-                }
-                if ui
-                    .add_enabled(self.fixed.is_some(), Button::new("Use auto-detect"))
-                    .clicked()
-                {
-                    self.fixed = None;
-                    *restart = true
-                }
-            });
-            ui.small("Apply changes to restart tracking. FEN supplies the turn and move rights.");
-        });
     }
     fn reset(&mut self) {
         self.active = None;
@@ -217,8 +228,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = eframe::NativeOptions {
         viewport: ViewportBuilder::default()
             .with_icon(icon)
-            .with_inner_size([430., 640.])
-            .with_min_inner_size([420., 630.])
+            .with_inner_size([430., 650.])
+            .with_min_inner_size([420., 640.])
             .with_transparent(true),
         ..Default::default()
     };
@@ -226,7 +237,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "RustGambit",
         options,
         Box::new(|cc| {
-            cc.egui_ctx.set_visuals(Visuals::dark());
+            cc.egui_ctx.set_theme(Theme::Dark);
             Ok(Box::<App>::default())
         }),
     )?;
