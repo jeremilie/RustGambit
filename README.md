@@ -62,7 +62,19 @@ Start from the initial layout or after White’s first move to learn a new theme
 
 ### Move grades
 
-Dark green marks Best. Bright green marks Excellent or Good, within 30 centipawns and 3.5 percentage points, or 85 centipawns and 9 points, respectively. Dark blue marks Great when the leader has at least 45% expected score and leads by 18 points. Light blue marks Brilliant for sound accepted sacrifices that lose at least two points of material through the continuation. Other second and third moves are gray and orange. Grades are local heuristics. The evaluation split uses a nonlinear scale.
+Each candidate move gets a grade, shown under the move in the panel and as the color of its arrow.
+
+| Grade | Arrow color | When |
+| --- | --- | --- |
+| Brilliant | Light blue | A sound sacrifice that loses at least two points of material over the continuation. It must be the top move or an Excellent one, with at least a 45% expected score. |
+| Great | Dark blue | The top move, when it gives at least a 45% expected score and leads the second move by at least 18 percentage points. |
+| Best | Dark green | The top move otherwise. |
+| Excellent | Bright green | A second or third move within 30 centipawns and 3.5 percentage points of the top move. |
+| Good | Bright green | A second or third move within 85 centipawns and 9 percentage points of the top move. |
+| Second | Gray | Any other second move. |
+| Third | Orange | Any other third move. |
+
+Grades are local heuristics. The evaluation bar uses a nonlinear scale.
 
 ## Build and verify
 
