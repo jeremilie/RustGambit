@@ -38,3 +38,9 @@ jobs:
           name: RustGambit-${{ runner.os }}
           path: dist/RustGambit-*.zip*
           if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: RustGambit-${{ runner.os }}-diagnostics
+          path: dist/diagnostics
+          if-no-files-found: ignore

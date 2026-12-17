@@ -70,6 +70,17 @@ public static class DesktopCheck {
             $env:LIBGL_ALWAYS_SOFTWARE = "true"
             $gui = Start-Panel
         }
+        function Save-Screen {
+            # Kept as a CI artifact to show what the desktop looked like when the check failed.
+            $shot = [Drawing.Bitmap]::new(1024, 768)
+            $g = [Drawing.Graphics]::FromImage($shot)
+            $g.CopyFromScreen(0, 0, 0, 0, $shot.Size)
+            New-Item -ItemType Directory -Force "$PSScriptRoot/../dist/diagnostics" | Out-Null
+            $shot.Save("$PSScriptRoot/../dist/diagnostics/desktop.png")
+            $g.Dispose(); $shot.Dispose()
+            Copy-Item "$work/gui.log" "$PSScriptRoot/../dist/diagnostics/" -ErrorAction SilentlyContinue
+            Copy-Item "$env:LOCALAPPDATA/RustGambit/rustgambit.log" "$PSScriptRoot/../dist/diagnostics/" -ErrorAction SilentlyContinue
+        }
         function Wait-Window($title) {
             for ($i = 0; $i -lt 200; $i++) {
                 [Windows.Forms.Application]::DoEvents()
@@ -78,6 +89,7 @@ public static class DesktopCheck {
                 if ($handle -ne 0) { Write-Host "Found $title"; return $handle }
                 Start-Sleep -Milliseconds 100
             }
+            Save-Screen
             throw "Window missing: $title"
         }
         $panel = Wait-Window 'RustGambit'
@@ -92,15 +104,29 @@ public static class DesktopCheck {
         Start-Sleep -Seconds 2
         $rect = [Drawing.Rectangle]::Empty
         if (![DesktopCheck]::GetClientRect($panel,[ref]$rect)) { throw 'Missing panel' }
-        foreach ($button in 1,3) {
+        # Under software OpenGL a frame can take longer than egui's click window, so a click
+        # can be dropped. Send press and release together and click again only if nothing happened.
+        function Click-Until($button, $title, $started) {
             $xy = (($rect.Height - 48) -shl 16) + [int]($rect.Width * $button / 4)
-            foreach ($msg in 512,513,514) {
-                [void][DesktopCheck]::PostMessage($panel,$msg,[int]($msg -eq 513),$xy)
+            for ($attempt = 1; $attempt -le 4; $attempt++) {
+                [void][DesktopCheck]::PostMessage($panel,512,0,$xy)
                 Start-Sleep -Milliseconds 150
+                [void][DesktopCheck]::PostMessage($panel,513,1,$xy)
+                [void][DesktopCheck]::PostMessage($panel,514,0,$xy)
+                for ($i = 0; $i -lt 200; $i++) {
+                    [Windows.Forms.Application]::DoEvents()
+                    if ($gui.HasExited) { Get-Content "$work/gui.log" | Out-Host; throw "GUI exited with $($gui.ExitCode)" }
+                    if ([DesktopCheck]::Find($title) -ne 0 -or (& $started)) { return Wait-Window $title }
+                    Start-Sleep -Milliseconds 100
+                }
+                Write-Host "No response to click for $title after attempt $attempt"
             }
-            if ($button -eq 1) { Wait-Window 'RustGambit · Moves' }
-            else { Wait-Window 'RustGambit · Evaluation' }
+            Save-Screen
+            throw "Window missing: $title"
         }
+        # Analysis has started once Stockfish runs, even if the first lines are still on their way.
+        [void](Click-Until 1 'RustGambit · Moves' { [bool](Get-Process stockfish -ErrorAction SilentlyContinue) })
+        [void](Click-Until 3 'RustGambit · Evaluation' { $false })
         # Close the panel explicitly. The process also owns two topmost overlays.
         if (![DesktopCheck]::PostMessage($panel, 0x0010, 0, 0)) { throw "WM_CLOSE failed" }
         if (!$gui.WaitForExit(10000) -or $gui.ExitCode) { throw 'GUI did not exit cleanly' }
