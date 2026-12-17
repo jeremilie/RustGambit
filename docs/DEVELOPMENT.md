@@ -11,7 +11,7 @@ See the [README](../README.md) for installation, configuration, commands and pac
 | Tracking and overrides | tracker.rs matches masks, learns artwork, tests legal continuations through two plies, recovers prior states and accepts explicit FEN, turn and orientation. Tests exercise the original selected-piece screenshot, rotation, missed moves, check glow, estimated turns, castling, en passant and underpromotion. |
 | Engine and grading | engine.rs runs Stockfish locally via UCI with two threads, 48 MiB hash, up to three lines and 380 ms search time. It emits a complete preview at depth 10 or later and retains the last complete ranking. Integration tests check legality, distinct moves, cancellation and promotion filtering. |
 | Desktop controls and overlays | main.rs and overlay.rs use eframe. session.rs coordinates capture, screen coordinates, board relocation and evaluation. Dropping a search cancels its process and disconnects results. Tests cover stale results, evaluation scaling and monitor geometry. |
-| Packaging | Cargo builds the executable. The macOS script creates a bundle with a statically linked capture bridge and optionally a separate Stockfish binary. The repository does not contain engine binaries. |
+| Packaging | Cargo builds the executable. The macOS script creates a bundle with a statically linked capture bridge and optionally a separate Stockfish binary. The Windows script bundles the verified Stockfish 19 x64 executable and source. See [Windows testing](WINDOWS.md). The repository does not contain engine binaries. |
 
 ## Assets
 

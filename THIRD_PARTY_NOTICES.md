@@ -16,4 +16,4 @@ The original icon artwork, labeled screenshot, and chesscom_shapes.npz are prese
 
 Cargo.lock records dependency versions. Before redistributing binaries collect all applicable copyright and license notices, including transitive crates and fonts, and provide corresponding source for the distributed GPL components. If bundling an engine, include the matching engine notices and make its exact corresponding source available. The macOS packaging script copies the selected engine's AUTHORS, Copying.txt and README.md.
 
-Geist, embedded in the desktop interface, is copyright 2024 The Geist Project Authors and licensed under the SIL Open Font License 1.1. The license is preserved in assets/fonts/OFL.txt and copied into macOS bundles.
+Geist, embedded in the desktop interface, is copyright 2024 The Geist Project Authors and licensed under the SIL Open Font License 1.1. The license is preserved in assets/fonts/OFL.txt and copied into macOS and Windows bundles.

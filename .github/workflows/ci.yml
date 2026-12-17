@@ -26,11 +26,14 @@ jobs:
           cargo test --release --locked -- --ignored
           target/release/rustgambit tests/fixtures/black_selection.png
           scripts/package-macos.sh
+      - name: Package and test Windows x64
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/package-windows.ps1
+          ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop
       - uses: actions/upload-artifact@v4
         with:
           name: RustGambit-${{ runner.os }}
-          path: |
-            dist/RustGambit-*.zip
-            target/release/rustgambit.exe
-            LICENSE
-            THIRD_PARTY_NOTICES.md
+          path: dist/RustGambit-*.zip*
+          if-no-files-found: error

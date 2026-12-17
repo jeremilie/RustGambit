@@ -2,7 +2,13 @@
 
 RustGambit reads a visible 2D chessboard and draws up to three ranked Stockfish moves over it. The arrow window lets clicks pass through. A separate draggable evaluation bar shows the score from White’s perspective. Capture, recognition and analysis run locally. Use engine assistance only for practice and analysis where the rules permit it.
 
-## Install and run
+## Windows download
+
+[Download RustGambit for Windows x64](https://github.com/jeremilie/RustGambit/releases/download/windows-v2.0.0/RustGambit-2.0.0-Windows-x64.zip) · [Installation, verification and troubleshooting](docs/WINDOWS.md)
+
+Extract the ZIP and open **rustgambit.exe**. Keep the bundled Stockfish 19 executable beside it.
+
+## Build from source
 
 Use macOS 14 or later with Xcode Command Line Tools, or Windows 10 version 2004 or later with the MSVC C++ build tools and Windows SDK. Install [stable Rust](https://rustup.rs/) with rustfmt and Clippy. Development was tested with Rust 1.98. Install [Stockfish](https://stockfishchess.org/download/) for your processor.
 
@@ -54,4 +60,4 @@ The ignored integration test and the last command require Stockfish. The PNG com
 
 Run `scripts/package-macos.sh` on the target architecture. It builds and verifies an ad hoc signed `dist/RustGambit.app` and a versioned ZIP. By default the app uses a separately installed engine. To include Stockfish, point `STOCKFISH_PATH` at a standalone executable and `STOCKFISH_NOTICES` at the corresponding directory containing AUTHORS, Copying.txt and README.md. The notices default to the engine’s directory. These local builds are not notarized.
 
-GitHub Actions checks macOS and Windows, runs the Stockfish integration on macOS and uploads build artifacts that require a separately installed engine. See [development and verification](docs/DEVELOPMENT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Licensed under [GPL v3 or later](LICENSE).
+GitHub Actions checks macOS and Windows, runs Stockfish integration on both platforms and tests the extracted Windows package. The macOS CI bundle requires a separately installed engine. See [development and verification](docs/DEVELOPMENT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Licensed under [GPL v3 or later](LICENSE).

@@ -1,0 +1,77 @@
+param([Parameter(Mandatory)][string]$Zip, [switch]$Desktop)
+$ErrorActionPreference = 'Stop'
+$work = New-Item -ItemType Directory "$env:TEMP/RustGambit test $([guid]::NewGuid())"
+$previous = $env:STOCKFISH_PATH
+try {
+    if ((Get-FileHash $Zip).Hash -ne (Get-Content "$Zip.sha256").Split(' ')[0]) { throw 'Invalid package hash' }
+    Expand-Archive $Zip $work
+    $app = "$work/RustGambit"
+    $exe = "$app/rustgambit.exe"
+    $env:STOCKFISH_PATH = "$app/stockfish.exe"
+    cargo test --locked --release -- --ignored
+    if ($LASTEXITCODE) { throw 'Stockfish integration failed' }
+    Remove-Item Env:STOCKFISH_PATH
+    $png = (Resolve-Path "$PSScriptRoot/../tests/fixtures/black_selection.png").Path
+    $check = Start-Process $exe -WorkingDirectory $work -ArgumentList ('"' + $png + '"') -PassThru -RedirectStandardOutput "$work/out.txt" -RedirectStandardError "$work/error.txt"
+    if (!$check.WaitForExit(30000)) { $check.Kill(); throw 'PNG analysis timed out' }
+    Get-Content "$work/error.txt"
+    $lines = Get-Content "$work/out.txt"
+    $lines
+    if ($check.ExitCode -ne 0 -or !($lines -match 'flipped=')) { throw 'PNG analysis failed' }
+    if (@($lines -match '^[a-h][1-8][a-h][1-8]').Count -lt 3) { throw 'Missing ranked moves' }
+    if ($Desktop) {
+        Add-Type -AssemblyName System.Windows.Forms
+        Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class DesktopCheck {
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    private static extern IntPtr FindWindow(string cls, string title);
+    public static IntPtr Find(string title) { return FindWindow(null, title); }
+    [DllImport("user32.dll")]
+    public static extern bool GetClientRect(IntPtr hwnd, out System.Drawing.Rectangle rect);
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr hwnd, int msg, int key, int pos);
+}
+'@
+        $board = [Windows.Forms.Form]::new()
+        $board.FormBorderStyle = 'None'
+        $board.StartPosition = 'Manual'
+        $board.Location = [Drawing.Point]::new(10,40)
+        $board.BackgroundImage = [Drawing.Image]::FromFile($png)
+        $board.ClientSize = $board.BackgroundImage.Size
+        $board.Show()
+        $board.Refresh()
+        $gui = Start-Process $exe -WorkingDirectory $work -PassThru
+        function Wait-Window($title) {
+            for ($i = 0; $i -lt 200; $i++) {
+                [Windows.Forms.Application]::DoEvents()
+                if ($gui.HasExited) { throw "GUI exited with $($gui.ExitCode)" }
+                $handle = [DesktopCheck]::Find($title)
+                if ($handle -ne 0) { Write-Host "Found $title"; return $handle }
+                Start-Sleep -Milliseconds 100
+            }
+            throw "Window missing: $title"
+        }
+        $panel = Wait-Window 'RustGambit'
+        Start-Sleep -Seconds 2
+        $rect = [Drawing.Rectangle]::Empty
+        if (![DesktopCheck]::GetClientRect($panel,[ref]$rect)) { throw 'Missing panel' }
+        foreach ($button in 1,3) {
+            $xy = (($rect.Height - 48) -shl 16) + [int]($rect.Width * $button / 4)
+            foreach ($msg in 512,513,514) {
+                [void][DesktopCheck]::PostMessage($panel,$msg,[int]($msg -eq 513),$xy)
+                Start-Sleep -Milliseconds 150
+            }
+            if ($button -eq 1) { Wait-Window 'RustGambit · Moves' }
+            else { Wait-Window 'RustGambit · Evaluation' }
+        }
+        [void]$gui.CloseMainWindow()
+        if (!$gui.WaitForExit(10000) -or $gui.ExitCode) { throw 'GUI did not exit cleanly' }
+    }
+} finally {
+    if ($gui -and !$gui.HasExited) { $gui.Kill(); $gui.WaitForExit() }
+    if ($board) { $board.BackgroundImage.Dispose(); $board.Dispose() }
+    $env:STOCKFISH_PATH = $previous
+    Remove-Item -LiteralPath $work -Recurse -Force
+}
