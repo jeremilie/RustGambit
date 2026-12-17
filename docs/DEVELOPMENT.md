@@ -1,69 +1,27 @@
-# Development
+# Development and verification
 
-## Requirements
+See the [README](../README.md) for installation, configuration, commands and packaging. Keep Cargo.lock under version control. The production target is a native desktop app on macOS 14+ with Windows support from source.
 
-Use Python 3.12, macOS 14 or later, the Xcode Command Line Tools, and a compatible Stockfish executable. The current downloadable app targets Apple silicon. The source includes Windows capture code, while this release provides a macOS app bundle.
+## Migration inventory
 
-Install Xcode Command Line Tools with `xcode-select --install` if needed. Download Stockfish from its official download page and extract it.
-
-```sh
-git clone https://github.com/jeremilie/ChessVision.git
-cd ChessVision
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-export STOCKFISH_PATH="/absolute/path/to/stockfish"
-chmod +x "$STOCKFISH_PATH"
-MACOSX_DEPLOYMENT_TARGET=14.0 xcrun clang -fobjc-arc -dynamiclib -O2 \
-  -framework AppKit -framework ScreenCaptureKit -framework CoreGraphics \
-  native/macos_capture.m -o native/libChessVisionCapture.dylib
-.venv/bin/python -m chessvision
-```
-
-When running from source, macOS may associate screen recording access with the terminal or Python host. Check System Settings if capture is unavailable.
-
-## Tests
-
-```sh
-QT_QPA_PLATFORM=offscreen CHESSVISION_TEST_ENGINE="$STOCKFISH_PATH" \
-  .venv/bin/python -m unittest discover -s tests -v
-```
-
-The tests cover position tracking, black orientation, midgame detection, promotion hints, recommendation grades, capture coordination, and the evaluation bar. Stockfish integration tests require `CHESSVISION_TEST_ENGINE`. Offscreen tests should be supplemented with live capture checks when changing native overlay behavior.
-
-## Build a macOS app
-
-Compile the native library with the command above, then install PyInstaller and build on Apple silicon.
-
-```sh
-.venv/bin/python -m pip install pyinstaller
-CHESSVISION_STOCKFISH="$STOCKFISH_PATH" \
-  .venv/bin/python -m PyInstaller --noconfirm launcher/ChessVision.spec
-codesign --verify --deep --strict dist/ChessVision.app
-ditto -c -k --norsrc --keepParent dist/ChessVision.app ChessVision-macOS-Apple-Silicon.zip
-```
-
-The app includes Python dependencies and the selected Stockfish binary. Include the engine license and corresponding source information when distributing a build. The spec collects Stockfish notices from the directory containing the engine. It can also bundle an LGPL text using the `CHESSVISION_LGPL` environment variable.
-
-## How it works
-
-1. The capture layer obtains screen pixels and maps physical pixels to Qt screen coordinates. On macOS, a native ScreenCaptureKit bridge excludes ChessVision windows from capture.
-2. OpenCV locates a board and extracts square and piece features. BoardSession waits for stable observations.
-3. The position tracker reconstructs pieces and follows legal moves, using board settings and optional FEN input to resolve missing information.
-4. Stockfish runs a time-bounded MultiPV search for up to three legal candidate moves. Early results can appear before the search finishes.
-5. Qt paints move arrows in a transparent window that passes mouse input through to the game. A separate draggable window displays the evaluation.
-
-| Path | Responsibility |
+| Behavior | Implementation and checks |
 | --- | --- |
-| `chessvision/app.py` | Capture, recognition, analysis, and UI coordination |
-| `chessvision/views.py` | Control panel, arrows, evaluation bar, and area selection |
-| `chessvision/vision.py` | Board location and square recognition |
-| `chessvision/position.py` | Chess state reconstruction and legal move tracking |
-| `chessvision/session.py` | Stable frame handling |
-| `chessvision/engine.py` | Stockfish process and MultiPV results |
-| `chessvision/grading.py` | Local move classification heuristics |
-| `native/macos_capture.m` | macOS capture and native overlay behavior |
-| `tests/` | Regression tests and recognition fixture |
+| Screen capture, exclusion and permission handling | capture.rs wraps ScreenCaptureKit on macOS and GDI on Windows. The Objective-C file in native bridges asynchronous Apple blocks and AppKit fullscreen window policy. A worker copies each bitmap while valid. Manual verification requires a graphical desktop. |
+| Board detection and image processing | vision.rs detects grid intersections and fits a checker pattern, resamples 64 cells, segments connected components, filters move dots and reads printed ranks. Geometry tests include board movement, theme changes and resizing. |
+| Tracking and overrides | tracker.rs matches masks, learns artwork, tests legal continuations through two plies, recovers prior states and accepts explicit FEN, turn and orientation. Tests exercise the original selected-piece screenshot, rotation, missed moves, check glow, estimated turns, castling, en passant and underpromotion. |
+| Engine and grading | engine.rs runs Stockfish locally via UCI with two threads, 48 MiB hash, up to three lines and 380 ms search time. It emits a complete preview at depth 10 or later and retains the last complete ranking. Integration tests check legality, distinct moves, cancellation and promotion filtering. |
+| Desktop controls and overlays | main.rs and overlay.rs use eframe. session.rs coordinates capture, screen coordinates, board relocation and evaluation. Dropping a search cancels its process and disconnects results. Tests cover stale results, evaluation scaling and monitor geometry. |
+| Packaging | Cargo builds the executable. The macOS script creates a bundle with a statically linked capture bridge and optionally a separate Stockfish binary. The repository does not contain engine binaries. |
 
-## Contributing
+## Assets
 
-Describe a reproducible problem in an issue or explain the intended change in a pull request. Keep changes focused, include relevant verification, and test capture or overlay changes on a real display. Follow the existing Python style and preserve supported board settings.
+The annotated tag `chessvision-original-1.0.10` preserves the original source, tests, notices and launchers. The original shape archive and icons are retained under assets. The embedded pieces.bin contains 104 separate 190-byte records, each with an ASCII piece, two little-endian f32 tone metrics and 181 bytes of MSB-first 38×38 mask bits. Eight 13×9 rank masks follow. It combines six original rendered variants per piece with 32 samples from the archive. The synthetic PNGs in tests/fixtures were rendered from the original test harness. The black_selection fixture is unchanged.
+
+## Desktop release checks
+
+- On a fresh installation, deny capture and confirm the app stays stopped. Grant access, relaunch and start analysis. Confirm clicks reach the board through arrows and that overlays do not appear in captured frames.
+- Try a browser board and a fullscreen board. Move the board, rotate it, resize it and move it between displays. Test selection in both drag directions, cancellation and returning to auto-detection.
+- Test an in-progress position, a matching FEN, incorrect FEN, promotion chooser and a finished game. Compare candidate notation and grades with the overlays.
+- Drag the evaluation bar and toggle arrows separately. Stop both during a search. The next session should not show an old evaluation.
+- Check engine and capture warnings in `~/Library/Logs/RustGambit/rustgambit.log` or `%LOCALAPPDATA%\RustGambit\rustgambit.log`. No screen images are logged.
+- For a bundled build, unset STOCKFISH_PATH and run the PNG check through `dist/RustGambit.app/Contents/MacOS/rustgambit`. Check the signature with `codesign --verify --deep --strict dist/RustGambit.app`.

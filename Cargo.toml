@@ -1,0 +1,23 @@
+[package]
+name = "rustgambit"
+version = "2.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/jeremilie/RustGambit"
+description = "Local desktop chessboard recognition and Stockfish analysis"
+
+[dependencies]
+shakmaty = "0.30"
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+cc = "1"

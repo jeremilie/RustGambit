@@ -1,63 +1,57 @@
-# ChessVision
+# RustGambit
 
-A macOS chess analysis assistant that reads a visible chessboard, suggests moves with Stockfish, and draws arrows over the board. Built with Python, OpenCV, PySide6, and Stockfish.
+RustGambit reads a visible 2D chessboard and draws up to three ranked Stockfish moves over it. The arrow window lets clicks pass through. A separate draggable evaluation bar shows the score from White’s perspective. Capture, recognition and analysis run locally. Use engine assistance only for practice and analysis where the rules permit it.
 
-**Current release — 1.0.10 · Apple silicon · macOS 14 Sonoma or later**
+## Install and run
 
-[Download the Mac app](https://github.com/jeremilie/ChessVision/releases/latest) · [Installation tutorial](docs/INSTALLATION.md) · [User guide](docs/USER_GUIDE.md) · [Development guide](docs/DEVELOPMENT.md)
+Use macOS 14 or later with Xcode Command Line Tools, or Windows 10 version 2004 or later with the MSVC C++ build tools and Windows SDK. Install [stable Rust](https://rustup.rs/) with rustfmt and Clippy. Development was tested with Rust 1.98. Install [Stockfish](https://stockfishchess.org/download/) for your processor.
 
-## Features
+On macOS with Homebrew, run the following in Terminal. Run `xcode-select --install` first if the command line tools are missing.
 
-- Screen capture and chessboard recognition across browser and desktop chessboards.
-- Up to three ranked Stockfish recommendations, updated when the position changes.
-- Transparent move arrows that let mouse clicks reach the game.
-- White and Black orientations, board relocation, and macOS fullscreen overlay support.
-- Promotion hints naming the recommended queen, rook, bishop, or knight.
-- A draggable evaluation bar with a numeric score and light/dark advantage display.
-- Independent arrow and evaluation controls, plus manual board selection.
-- Recognition of positions already in progress, with orientation, turn, and FEN overrides.
+```sh
+brew install stockfish
+git clone https://github.com/jeremilie/RustGambit.git
+cd RustGambit
+cargo run --release --locked
+```
 
-Recognition depends on the board theme and visibility. Keep a flat, axis-aligned 8×8 board fully visible on one display. When a screenshot leaves the turn or move history uncertain, use Board settings to supply those details.
+On Windows, clone the same repository and run these commands in PowerShell from the checkout, using the actual path to your engine.
 
-## Download and play
+```powershell
+$env:STOCKFISH_PATH = 'C:\Chess\stockfish.exe'
+cargo run --release --locked
+```
 
-1. Open the [latest release](https://github.com/jeremilie/ChessVision/releases/latest).
-2. Under **Assets**, download `ChessVision-1.0.10-macOS-Apple-Silicon.zip`.
-3. Extract it and move **ChessVision.app** into **Applications**.
-4. Open the app and enable screen recording access when requested. Quit and reopen ChessVision after granting access.
-5. Open a board, then select **Start analysis** for arrows or **Eval bar** for live scoring.
+Set `STOCKFISH_PATH` to an executable to override discovery. On macOS use `export STOCKFISH_PATH="/absolute/path/to/stockfish"`. RustGambit also checks beside the executable, the app bundle, a local `engine/` folder, standard Homebrew locations and PATH.
 
-The app download includes its runtime and Stockfish. See the [installation tutorial](docs/INSTALLATION.md) for permission setup and first-launch help.
+## Use the desktop app
 
-Use ChessVision for bot practice, analysis, and settings where engine assistance is allowed. Follow the rules of the service or event you use.
+1. Show a flat, unobstructed chessboard on one display. Select **Start analysis**. On macOS, allow Screen & System Audio Recording for the app or terminal host, then quit and reopen it. The renamed app may need fresh permission.
+2. The first ranking updates when the engine finishes. Match the colored arrows to the candidate list. For promotions the board and list name the piece. The vertical promotion chooser restricts analysis to available promotion moves.
+3. Toggle **Eval bar** independently. Drag it into position. Positive scores favor White, negative scores favor Black, M indicates mate, and a dash means no current evaluation. The bar follows board orientation. Switch both arrows and evaluation off to stop capture.
+4. Open **Board settings** to set the bottom color, side to move or full FEN, then choose **Apply**. FEN controls turn and special rights. **Select board area** lets you drag between opposite corners. Escape or right-click cancels. **Use auto-detect** resumes tracking a moving board.
 
-## Arrow colors
+Start from the initial layout or after White’s first move to learn a new theme. Midgame recognition uses piece templates, printed ranks, highlights and checks. Estimates are marked. A screenshot alone cannot establish castling history, all en passant opportunities or move counters. If detection fails, reveal the board, use manual selection or supply a matching FEN. Clear an old FEN before changing games. Animated pieces, textured or 3D boards, occlusion and protected surfaces can prevent recognition.
 
-| Classification | Color |
-| --- | --- |
-| Best | Dark green |
-| Excellent / Good | Bright green |
-| Great | Dark blue |
-| Brilliant | Light blue |
-| Second, without another classification | Gray |
-| Third, without another classification | Orange |
+### Move grades
 
-Great and Brilliant can override the top move's dark green. Classifications are local heuristics based on Stockfish analysis. Their definitions and thresholds are in the [user guide](docs/USER_GUIDE.md).
+Dark green marks Best. Bright green marks Excellent or Good, within 30 centipawns and 3.5 percentage points, or 85 centipawns and 9 points, respectively. Dark blue marks Great when the leader has at least 45% expected score and leads by 18 points. Light blue marks Brilliant for sound accepted sacrifices that lose at least two points of material through the continuation. Other second and third moves are gray and orange. Grades are local heuristics. The evaluation split uses a nonlinear scale.
 
-## Evaluation bar
+## Build and verify
 
-Enable **Eval bar** to start scoring the visible board. **Show arrows** and **Hide arrows** control arrows while the bar is active. Turn both off to stop capture. Drag the bar to position it.
+```sh
+cargo fmt --check
+cargo clippy --locked --all-targets -- -D warnings
+cargo test --locked
+cargo test --locked --release -- --include-ignored
+cargo build --locked --release
+target/release/rustgambit tests/fixtures/black_selection.png
+```
 
-Positive scores favor White, negative scores favor Black, and M indicates mate. The light and dark sections grow with the engine's assessment. A dash indicates that the app is waiting for a current evaluation.
+The ignored integration test and the last command require Stockfish. The PNG command analyzes one image without capturing the screen. It prints the detected area, FEN, orientation and ranked lines on macOS. The Windows GUI executable is `target/release/rustgambit.exe`.
 
-## Privacy and requirements
+### Package for macOS
 
-Screen frames are processed in memory on your Mac. The application uses a local Stockfish process. Its control panel and overlays are excluded from macOS capture. Diagnostic warnings can be written to `~/Library/Logs/ChessVision/chessvision.log`.
+Run `scripts/package-macos.sh` on the target architecture. It builds and verifies an ad hoc signed `dist/RustGambit.app` and a versioned ZIP. By default the app uses a separately installed engine. To include Stockfish, point `STOCKFISH_PATH` at a standalone executable and `STOCKFISH_NOTICES` at the corresponding directory containing AUTHORS, Copying.txt and README.md. The notices default to the engine’s directory. These local builds are not notarized.
 
-The provided app targets Apple silicon on macOS 14 or later. Source development uses Python 3.12 and the pinned dependencies in `requirements.txt`. For setup, native compilation, tests, and packaging, follow the [development guide](docs/DEVELOPMENT.md).
-
-## License and acknowledgments
-
-This repository includes the GNU GPL v3 license in [LICENSE](LICENSE). Third-party components retain their own licenses and attributions. Stockfish and python-chess use GPL terms. Qt for Python and Shiboken are dynamically linked under LGPL terms. See [third-party notices](THIRD_PARTY_NOTICES.md) and the notices bundled in the Mac app.
-
-ChessVision is an independent project. The chess websites whose boards it can recognize are separate services.
+GitHub Actions checks macOS and Windows, runs the Stockfish integration on macOS and uploads build artifacts that require a separately installed engine. See [development and verification](docs/DEVELOPMENT.md) and [third-party notices](THIRD_PARTY_NOTICES.md). Licensed under [GPL v3 or later](LICENSE).

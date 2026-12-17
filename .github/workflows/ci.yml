@@ -1,0 +1,36 @@
+name: RustGambit
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "14.0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - if: runner.os == 'macOS'
+        run: |
+          brew install stockfish
+          cargo test --release --locked -- --ignored
+          target/release/rustgambit tests/fixtures/black_selection.png
+          scripts/package-macos.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RustGambit-${{ runner.os }}
+          path: |
+            dist/RustGambit-*.zip
+            target/release/rustgambit.exe
+            LICENSE
+            THIRD_PARTY_NOTICES.md

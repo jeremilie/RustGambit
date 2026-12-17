@@ -1,16 +1,17 @@
-# Third-party notices
+# RustGambit third-party notices
 
-ChessVision uses the following components. Upstream projects provide the full license texts, source, and attribution details. The app bundle also includes collected notices.
+The application is distributed under the GNU GPL v3 or later. See [LICENSE](LICENSE). Upstream components retain their own licenses.
 
-| Component | Version | License and source |
-| --- | --- | --- |
-| Stockfish | 19 | GPL-3.0, https://github.com/official-stockfish/Stockfish/releases/tag/sf_19 |
-| python-chess (`chess`) | 1.11.2 | GPL-3.0-or-later, https://github.com/niklasf/python-chess/tree/v1.11.2 |
-| NumPy | 2.2.6 | BSD-3-Clause, https://github.com/numpy/numpy/tree/v2.2.6 |
-| OpenCV Python headless | 4.12.0.88 | See bundled OpenCV and wheel notices, https://github.com/opencv/opencv-python/tree/88 |
-| PySide6 Essentials / Shiboken6 | 6.10.3 | LGPL-3.0 / GPL terms, https://github.com/pyside/pyside-setup/tree/v6.10.3 |
-| Qt | 6.10.3 | See Qt module license terms, https://download.qt.io/archive/qt/6.10/6.10.3/ |
+| Component | Source and terms |
+| --- | --- |
+| Stockfish (external UCI engine, optional in the app bundle) | [Stockfish 19](https://github.com/official-stockfish/Stockfish/releases/tag/sf_19), GPL v3. The evaluation model in the classifier follows [Stockfish 16.1](https://github.com/official-stockfish/Stockfish/blob/sf_16.1/src/uci.cpp). |
+| shakmaty | [niklasf/shakmaty](https://github.com/niklasf/shakmaty), GPL v3 or later |
+| egui and eframe | [emilk/egui](https://github.com/emilk/egui), MIT or Apache 2.0. See the upstream font notices. |
+| image | [image-rs/image](https://github.com/image-rs/image), MIT or Apache 2.0 |
+| windows-sys | [microsoft/windows-rs](https://github.com/microsoft/windows-rs), MIT or Apache 2.0 |
+| cc | [rust-lang/cc-rs](https://github.com/rust-lang/cc-rs), MIT or Apache 2.0 |
+| Reference artwork and fixtures | Piece silhouettes and synthetic boards derived from [python-chess 1.11.2](https://github.com/niklasf/python-chess/tree/v1.11.2), GPL v3 or later, with chess piece artwork by Colin M. L. Burnett. |
 
-python-chess piece SVG artwork is based on work by Colin M. L. Burnett. Consult its upstream attribution and licensing information when reusing that artwork.
+The original icon artwork, labeled screenshot, and chesscom_shapes.npz are preserved from the original repository. The standard templates and synthetic fixtures were generated once using the original renderer with NumPy 2.2.6, OpenCV 4.12.0.88 and Qt/PySide6 6.10.3. These tools are not shipped or used at runtime.
 
-Redistributors must preserve applicable notices and meet source-distribution and relinking obligations for the components they ship. The app's bundled Stockfish executable corresponds to the official Stockfish 19 release linked above.
+Cargo.lock records dependency versions. Before redistributing binaries collect all applicable copyright and license notices, including transitive crates and fonts, and provide corresponding source for the distributed GPL components. If bundling an engine, include the matching engine notices and make its exact corresponding source available. The macOS packaging script copies the selected engine's AUTHORS, Copying.txt and README.md.
