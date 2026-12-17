@@ -1,0 +1,7 @@
+# Keep GitHub's language classification aligned with the application sources.
+*.rs linguist-language=Rust linguist-detectable=true
+*.m linguist-language=Objective-C
+*.sh linguist-language=Shell
+
+# Bundled font files are third-party assets, not application source.
+assets/fonts/** linguist-vendored=true
