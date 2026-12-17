@@ -1,12 +1,28 @@
 # RustGambit
 
-RustGambit reads a visible 2D chessboard and draws up to three ranked Stockfish moves over it. The arrow window lets clicks pass through. A separate draggable evaluation bar shows the score from White’s perspective. Capture, recognition and analysis run locally. Use engine assistance only for practice and analysis where the rules permit it.
+[![CI](https://github.com/jeremilie/RustGambit/actions/workflows/ci.yml/badge.svg)](https://github.com/jeremilie/RustGambit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jeremilie/RustGambit)](https://github.com/jeremilie/RustGambit/releases/latest)
+[![License: GPL v3+](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
 
-## Windows download
+RustGambit reads a 2D chessboard on your screen and draws Stockfish's top three moves over it as arrows. Clicks pass through the arrows to the board underneath. A separate evaluation bar, which you can drag anywhere, shows the score from White's side. Screen capture, board recognition and analysis all run on your computer. Use it for practice and analysis, such as games against bots, and only where the rules allow engine help.
 
-[Download RustGambit for Windows x64](https://github.com/jeremilie/RustGambit/releases/download/windows-v2.0.0/RustGambit-2.0.0-Windows-x64.zip) · [Installation, verification and troubleshooting](docs/WINDOWS.md)
+<p align="center">
+  <img src="docs/screenshots/overlay.png" alt="RustGambit drawing its three best moves as green arrows on a chessboard, with the evaluation bar on the left and the move list panel on the right">
+</p>
 
-Extract the ZIP and open **rustgambit.exe**. Keep the bundled Stockfish 19 executable beside it.
+## Quick start
+
+**Windows x64:** [download the ZIP](https://github.com/jeremilie/RustGambit/releases/download/windows-v2.0.0/RustGambit-2.0.0-Windows-x64.zip), extract it and open **rustgambit.exe**. Stockfish 19 is bundled. Keep it next to the executable. [Verification and troubleshooting](docs/WINDOWS.md).
+
+**macOS 14+:** there is no prebuilt download yet. With [Homebrew](https://brew.sh) and [Rust](https://rustup.rs/) installed, run:
+
+```sh
+brew install stockfish
+git clone https://github.com/jeremilie/RustGambit.git && cd RustGambit
+cargo run --release --locked
+```
+
+Then open a chessboard, select **Start analysis** and allow screen recording when macOS asks.
 
 ## Build from source
 
@@ -32,9 +48,14 @@ Set `STOCKFISH_PATH` to an executable to override discovery. On macOS use `expor
 
 ## Use the desktop app
 
+<p align="center">
+  <img src="docs/screenshots/analysis.png" width="300" alt="RustGambit panel listing three ranked candidate moves with their evaluations">
+  <img src="docs/screenshots/settings.png" width="300" alt="RustGambit board settings for bottom color, side to move and FEN">
+</p>
+
 1. Show a flat, unobstructed chessboard on one display. Select **Start analysis**. On macOS, allow Screen & System Audio Recording for the app or terminal host, then quit and reopen it. The renamed app may need fresh permission.
 2. The first ranking updates when the engine finishes. Match the colored arrows to the candidate list. For promotions the board and list name the piece. The vertical promotion chooser restricts analysis to available promotion moves.
-3. Toggle **Eval bar** independently. Drag it into position. Positive scores favor White, negative scores favor Black, M indicates mate, and a dash means no current evaluation. The bar follows board orientation. Switch both arrows and evaluation off to stop capture.
+3. Select **Show evaluation** to open the score bar, and drag it where you want it. Positive scores favor White, negative scores favor Black, M indicates mate, and a dash means no current evaluation. The bar follows board orientation. Switch both arrows and evaluation off to stop capture.
 4. Open **Board settings** to set the bottom color, side to move or full FEN, then choose **Apply position**. FEN controls turn and special rights. **Select area…** lets you drag between opposite corners. Escape or right-click cancels. **Use auto-detect** resumes tracking a moving board.
 
 Start from the initial layout or after White’s first move to learn a new theme. Midgame recognition uses piece templates, printed ranks, highlights and checks. Estimates are marked. A screenshot alone cannot establish castling history, all en passant opportunities or move counters. If detection fails, reveal the board, use manual selection or supply a matching FEN. Clear an old FEN before changing games. Animated pieces, textured or 3D boards, occlusion and protected surfaces can prevent recognition.

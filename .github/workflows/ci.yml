@@ -9,10 +9,11 @@ jobs:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       MACOSX_DEPLOYMENT_TARGET: "14.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -32,7 +33,7 @@ jobs:
         run: |
           ./scripts/package-windows.ps1
           ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop -SoftwareGL
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: RustGambit-${{ runner.os }}
           path: dist/RustGambit-*.zip*

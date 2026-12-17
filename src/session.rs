@@ -182,7 +182,11 @@ impl Session {
                     } else {
                         format!(
                             "{} to move{}  ·  {} below{}",
-                            s.pos.turn(),
+                            if s.pos.turn().is_white() {
+                                "White"
+                            } else {
+                                "Black"
+                            },
                             if s.uncertain { " (estimated)" } else { "" },
                             if s.flip { "Black" } else { "White" },
                             if s.estimated { " (estimated)" } else { "" }

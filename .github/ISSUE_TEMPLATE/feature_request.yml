@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a change or a new board theme to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you would like
+      description: The problem it solves and how you picture it working.
+    validations:
+      required: true
