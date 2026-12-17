@@ -87,7 +87,8 @@ public static class DesktopCheck {
             if ($button -eq 1) { Wait-Window 'RustGambit · Moves' }
             else { Wait-Window 'RustGambit · Evaluation' }
         }
-        [void]$gui.CloseMainWindow()
+        # Close the panel explicitly. The process also owns two topmost overlays.
+        if (![DesktopCheck]::PostMessage($panel, 0x0010, 0, 0)) { throw "WM_CLOSE failed" }
         if (!$gui.WaitForExit(10000) -or $gui.ExitCode) { throw 'GUI did not exit cleanly' }
     }
 } finally {

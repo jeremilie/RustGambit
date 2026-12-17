@@ -33,7 +33,6 @@ jobs:
           ./scripts/package-windows.ps1
           ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop -SoftwareGL
       - uses: actions/upload-artifact@v4
-        if: success() || (failure() && runner.os == 'Windows' && hashFiles('dist/*Windows-x64.zip.sha256') != '')
         with:
           name: RustGambit-${{ runner.os }}
           path: dist/RustGambit-*.zip*
