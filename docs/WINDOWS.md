@@ -34,3 +34,5 @@ To build from a checkout, install stable x64 MSVC Rust, Visual Studio C++ Build 
 ./scripts/package-windows.ps1
 ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop
 ```
+
+The hosted Windows desktop check uses `-Desktop -SoftwareGL` so a runner without a working OpenGL driver can retry with checksum-verified Mesa in the temporary test folder. The distributed ZIP uses your graphics driver.

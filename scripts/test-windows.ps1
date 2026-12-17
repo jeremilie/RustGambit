@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Zip, [switch]$Desktop)
+param([Parameter(Mandatory)][string]$Zip, [switch]$Desktop, [switch]$SoftwareGL)
 $ErrorActionPreference = 'Stop'
 $work = New-Item -ItemType Directory "$env:TEMP/RustGambit test $([guid]::NewGuid())"
 $previous = $env:STOCKFISH_PATH
@@ -42,11 +42,28 @@ public static class DesktopCheck {
         $board.ClientSize = $board.BackgroundImage.Size
         $board.Show()
         $board.Refresh()
-        $gui = Start-Process $exe -WorkingDirectory $work -PassThru
+        function Start-Panel {
+            $process = Start-Process $exe -WorkingDirectory $work -PassThru -RedirectStandardError "$work/gui.log"
+            if ($process.WaitForExit(2500)) { Get-Content "$work/gui.log" | Out-Host }
+            return $process
+        }
+        $gui = Start-Panel
+        if ($gui.HasExited -and $SoftwareGL) {
+            # Hosted Windows desktops may lack an OpenGL driver. Keep Mesa out of the release.
+            Write-Host 'Retrying desktop test with Mesa llvmpipe'
+            $url = 'https://github.com/pal1000/mesa-dist-win/releases/download/26.3.1/mesa3d-26.3.1-release-msvc.7z'
+            Invoke-WebRequest $url -OutFile "$work/mesa.7z"
+            if ((Get-FileHash "$work/mesa.7z").Hash -ne '64e84cf13d67dd354640bf443ed0445e6a83afd06a5729f0750b3744d633b3f1') {
+                throw 'Mesa checksum mismatch'
+            }
+            7z e "$work/mesa.7z" "-o$app" x64/opengl32.dll x64/libgallium_wgl.dll -y | Out-Host
+            if ($LASTEXITCODE) { throw 'Mesa extraction failed' }
+            $gui = Start-Panel
+        }
         function Wait-Window($title) {
             for ($i = 0; $i -lt 200; $i++) {
                 [Windows.Forms.Application]::DoEvents()
-                if ($gui.HasExited) { throw "GUI exited with $($gui.ExitCode)" }
+                if ($gui.HasExited) { Get-Content "$work/gui.log" | Out-Host; throw "GUI exited with $($gui.ExitCode)" }
                 $handle = [DesktopCheck]::Find($title)
                 if ($handle -ne 0) { Write-Host "Found $title"; return $handle }
                 Start-Sleep -Milliseconds 100

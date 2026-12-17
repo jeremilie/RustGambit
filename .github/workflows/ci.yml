@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/package-windows.ps1
-          ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop
+          ./scripts/test-windows.ps1 -Zip (Get-Item dist/*Windows-x64.zip).FullName -Desktop -SoftwareGL
       - uses: actions/upload-artifact@v4
         with:
           name: RustGambit-${{ runner.os }}
