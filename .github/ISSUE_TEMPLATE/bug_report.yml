@@ -1,0 +1,41 @@
+name: Bug report
+description: Something does not work, such as missing or wrong arrows
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: status
+    attributes:
+      label: Panel status line
+      description: The text at the bottom of the panel when it happened, for example "Looking for a board".
+  - type: input
+    id: site
+    attributes:
+      label: Board source
+      description: The site or app showing the board, and its board and piece theme.
+      placeholder: chess.com, green board, Neo pieces
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Windows]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: RustGambit version
+      placeholder: 2.0.0, or a commit hash if built from source
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshot and log
+      description: |
+        Attach a screenshot of the board. Paste the end of the log file:
+        macOS `~/Library/Logs/RustGambit/rustgambit.log`, Windows `%LOCALAPPDATA%\RustGambit\rustgambit.log`.

@@ -5,6 +5,9 @@ edition = "2024"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/jeremilie/RustGambit"
 description = "Local desktop chessboard recognition and Stockfish analysis"
+readme = "README.md"
+keywords = ["chess", "stockfish", "screen-capture", "computer-vision", "desktop"]
+categories = ["games", "computer-vision"]
 
 [dependencies]
 shakmaty = "0.30"
