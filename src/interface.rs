@@ -313,3 +313,42 @@ impl App {
         });
     }
 }
+
+#[test]
+fn overlay_buttons_toggle_independently() {
+    let ctx = Context::default();
+    configure(&ctx);
+    let mut app = App::default();
+    let mut frame = |events| {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(440., 640.))),
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            CentralPanel::default()
+                .frame(Frame::new().inner_margin(24))
+                .show(ctx, |ui| {
+                    app.controls(ui, &mut false);
+                });
+        });
+        (app.arrows, app.eval)
+    };
+    assert_eq!(frame(vec![]), (false, false));
+    for (x, expected) in [
+        (110., (true, false)),
+        (330., (true, true)),
+        (110., (false, true)),
+        (330., (false, false)),
+    ] {
+        let pos = pos2(x, 592.);
+        let button = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(vec![Event::PointerMoved(pos), button(true)]);
+        assert_eq!(frame(vec![button(false)]), expected);
+    }
+}

@@ -133,7 +133,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         options,
         Box::new(|cc| {
             interface::configure(&cc.egui_ctx);
-            Ok(Box::<App>::default())
+            let analyze = std::env::args_os()
+                .nth(1)
+                .is_some_and(|arg| arg == "--analyze");
+            Ok(Box::new(App {
+                arrows: analyze,
+                eval: analyze,
+                ..Default::default()
+            }))
         }),
     )?;
     Ok(())

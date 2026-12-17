@@ -13,6 +13,8 @@ Get-FileHash .\RustGambit-2.0.0-Windows-x64.zip -Algorithm SHA256
 
 ## First analysis
 
+To start screen analysis with both overlays enabled, run `./rustgambit.exe --analyze` from the extracted folder. Opening the app normally keeps capture off until you select a control.
+
 Open a practice board or a saved game where engine use is allowed. Keep the full 2D board visible on your primary monitor. Click **Start analysis**. The panel lists up to three candidate moves with matching arrows. **Show evaluation** opens a draggable score bar from White’s perspective. Hide both displays to stop capture. The app processes the screen locally.
 
 If detection fails, open the board settings and choose **Select area…**. Drag around the 64 squares without surrounding labels or controls. Check orientation and side to move. For a position in progress, enter its FEN and apply it. Try one monitor at 100% scale if the arrows are offset.
@@ -28,7 +30,7 @@ If detection fails, open the board settings and choose **Select area…**. Drag 
 
 The [release source](https://github.com/jeremilie/RustGambit/tree/windows-v2.0.0) includes the Rust code, lockfile and build scripts. Stockfish 19 runs as a separate UCI process. The Stockfish-source directory includes the corresponding upstream source, build instructions, authors and GPL text. See LICENSE, THIRD_PARTY_NOTICES.md and licenses for additional terms.
 
-To build from a checkout, install stable x64 MSVC Rust, Visual Studio C++ Build Tools with the Windows SDK, and PowerShell 7. Run these commands in PowerShell 7 from the repository root. Packaging downloads and verifies the official Stockfish archive. Use a clear interactive desktop at 100% scale for the last check, which opens a sample board and exercises the controls.
+To build from a checkout, install stable x64 MSVC Rust, Visual Studio C++ Build Tools with the Windows SDK, and PowerShell 7. Run these commands in PowerShell 7 from the repository root. Packaging downloads and verifies the official Stockfish archive. Use a clear interactive desktop at 100% scale for the last check, which opens a sample board and checks both overlay windows.
 
 ```powershell
 ./scripts/package-windows.ps1
