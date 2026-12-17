@@ -34,6 +34,12 @@ public static class DesktopCheck {
     public static extern bool GetClientRect(IntPtr hwnd, out System.Drawing.Rectangle rect);
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hwnd, int msg, int key, int pos);
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+    [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
 }
 '@
         $board = [Windows.Forms.Form]::new()
@@ -75,6 +81,14 @@ public static class DesktopCheck {
             throw "Window missing: $title"
         }
         $panel = Wait-Window 'RustGambit'
+        # Windows picks the panel position. Keep it clear of the board so detection can see every square.
+        $place = [DesktopCheck+RECT]::new()
+        [void][DesktopCheck]::GetWindowRect($panel,[ref]$place)
+        Write-Host "Panel opened at $($place.Left),$($place.Top) to $($place.Right),$($place.Bottom); board at 10,40 to $(10 + $board.Width),$(40 + $board.Height); screen $([Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+        $left = $board.Right + 20
+        if (![DesktopCheck]::SetWindowPos($panel, [IntPtr]::Zero, $left, 40, 0, 0, 0x0001 -bor 0x0004 -bor 0x0010)) { throw 'Could not move panel' }
+        [void][DesktopCheck]::GetWindowRect($panel,[ref]$place)
+        Write-Host "Panel moved to $($place.Left),$($place.Top) to $($place.Right),$($place.Bottom)"
         Start-Sleep -Seconds 2
         $rect = [Drawing.Rectangle]::Empty
         if (![DesktopCheck]::GetClientRect($panel,[ref]$rect)) { throw 'Missing panel' }
