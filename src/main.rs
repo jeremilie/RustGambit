@@ -2,6 +2,8 @@
 mod capture;
 mod engine;
 mod interface;
+#[cfg(target_os = "macos")]
+mod mac_overlay;
 mod overlay;
 mod session;
 #[cfg(test)]
@@ -14,6 +16,8 @@ use tracker::Settings;
 
 #[derive(Default)]
 struct App {
+    #[cfg(target_os = "macos")]
+    panels: mac_overlay::Panels,
     arrows: bool,
     eval: bool,
     picking: bool,
@@ -71,9 +75,17 @@ impl eframe::App for App {
         if restart || self.active.is_some() != ((self.arrows || self.eval) && !self.picking) {
             self.reset()
         }
+        #[cfg(target_os = "macos")]
+        self.panels.update(
+            self.arrows && !self.picking,
+            self.eval && !self.picking,
+            &self.view,
+        );
+        #[cfg(windows)]
         if self.arrows {
             overlay::arrows(ctx, &self.view)
         }
+        #[cfg(windows)]
         if self.eval && !self.picking {
             overlay::bar(ctx, &self.view)
         }

@@ -23,7 +23,7 @@ bool rg_mouse_down(void) {
 
 void rg_present_overlay(void) {
     for (NSWindow *window in NSApp.windows) {
-        if (!window.isVisible || ![window.title hasPrefix:@"RustGambit · "]) continue;
+        if (!window.isVisible || ![window.title isEqualToString:@"RustGambit · Select board"]) continue;
         window.hidesOnDeactivate = NO;
         window.level = NSPopUpMenuWindowLevel;
         NSWindowCollectionBehavior flags = NSWindowCollectionBehaviorCanJoinAllApplications |
@@ -150,4 +150,90 @@ int rg_screens(double *rects) {
         rects[4*i+3]=rect.size.height;
     }
     return count;
+}
+
+// An ordinary NSWindow belongs to its app's Stage Manager set even with
+// CanJoinAllSpaces. A nonactivating panel can follow another app fullscreen.
+@interface RGOverlayView : NSImageView
+@end
+@implementation RGOverlayView
+- (BOOL)acceptsFirstMouse:(NSEvent *)event { return YES; }
+- (void)mouseDown:(NSEvent *)event { [self.window performWindowDragWithEvent:event]; }
+@end
+
+static NSPanel *overlays[2];
+static NSImage *drawing;
+
+void rg_hide_panel(bool meter) {
+    [overlays[meter] orderOut:nil];
+}
+
+void rg_begin_panel(bool meter, float x, float y, float width, float height) {
+    NSRect frame = NSMakeRect(x, NSMaxY(NSScreen.screens.firstObject.frame) - y - height,
+                              width, height);
+    NSPanel *panel = overlays[meter];
+    if (!panel) {
+        panel = [[NSPanel alloc] initWithContentRect:frame
+            styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+            backing:NSBackingStoreBuffered defer:NO];
+        panel.title = meter ? @"RustGambit · Evaluation" : @"RustGambit · Moves";
+        panel.floatingPanel = YES;
+        panel.level = NSPopUpMenuWindowLevel;
+        panel.hidesOnDeactivate = NO;
+        panel.opaque = NO;
+        panel.backgroundColor = NSColor.clearColor;
+        panel.hasShadow = NO;
+        panel.ignoresMouseEvents = !meter;
+        panel.animationBehavior = NSWindowAnimationBehaviorNone;
+        panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllApplications |
+            NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary |
+            NSWindowCollectionBehaviorTransient | NSWindowCollectionBehaviorStationary |
+            NSWindowCollectionBehaviorIgnoresCycle;
+        RGOverlayView *view = [[RGOverlayView alloc] initWithFrame:NSMakeRect(0,0,width,height)];
+        view.imageScaling = NSImageScaleAxesIndependently;
+        panel.contentView = view;
+        overlays[meter] = panel;
+    }
+    // Preserve the user's drag position across score updates.
+    if (!meter || !panel.screen) [panel setFrame:frame display:NO];
+    drawing = [[NSImage alloc] initWithSize:frame.size];
+    [drawing lockFocusFlipped:YES];
+}
+
+void rg_end_panel(bool meter) {
+    [drawing unlockFocus];
+    NSPanel *panel = overlays[meter];
+    ((RGOverlayView *)panel.contentView).image = drawing;
+    drawing = nil;
+    [panel orderFrontRegardless];
+}
+
+static NSColor *rgb(uint32_t c) {
+    return [NSColor colorWithSRGBRed:((c >> 16) & 255)/255.0 green:((c >> 8) & 255)/255.0
+                               blue:(c & 255)/255.0 alpha:1];
+}
+void rg_path(const float *points, size_t count, float width, uint32_t stroke, uint32_t fill) {
+    NSBezierPath *path = [NSBezierPath bezierPath];
+    [path moveToPoint:NSMakePoint(points[0],points[1])];
+    for (size_t i=1; i<count; ++i)
+        [path lineToPoint:NSMakePoint(points[2*i],points[2*i+1])];
+    if (count > 2) {
+        [path closePath];
+        [rgb(fill) setFill];
+        [path fill];
+    }
+    path.lineWidth = width;
+    [rgb(stroke) setStroke];
+    [path stroke];
+}
+void rg_box(float x, float y, float w, float h, float radius, uint32_t color) {
+    [rgb(color) setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:NSMakeRect(x,y,w,h) xRadius:radius yRadius:radius] fill];
+}
+void rg_label(float x, float y, const char *text, float size, uint32_t color) {
+    NSString *string = [NSString stringWithUTF8String:text];
+    NSDictionary *attributes = @{NSFontAttributeName:[NSFont systemFontOfSize:size],
+                                 NSForegroundColorAttributeName:rgb(color)};
+    NSSize bounds = [string sizeWithAttributes:attributes];
+    [string drawAtPoint:NSMakePoint(x-bounds.width/2,y-bounds.height/2) withAttributes:attributes];
 }
