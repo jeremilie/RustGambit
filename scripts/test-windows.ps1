@@ -2,6 +2,8 @@ param([Parameter(Mandatory)][string]$Zip, [switch]$Desktop, [switch]$SoftwareGL)
 $ErrorActionPreference = 'Stop'
 $work = New-Item -ItemType Directory "$env:TEMP/RustGambit test $([guid]::NewGuid())"
 $previous = $env:STOCKFISH_PATH
+$previousDriver = $env:GALLIUM_DRIVER
+$previousSoftware = $env:LIBGL_ALWAYS_SOFTWARE
 try {
     if ((Get-FileHash $Zip).Hash -ne (Get-Content "$Zip.sha256").Split(' ')[0]) { throw 'Invalid package hash' }
     Expand-Archive $Zip $work
@@ -58,6 +60,8 @@ public static class DesktopCheck {
             }
             7z e "$work/mesa.7z" "-o$app" x64/opengl32.dll x64/libgallium_wgl.dll -y | Out-Host
             if ($LASTEXITCODE) { throw 'Mesa extraction failed' }
+            $env:GALLIUM_DRIVER = "llvmpipe"
+            $env:LIBGL_ALWAYS_SOFTWARE = "true"
             $gui = Start-Panel
         }
         function Wait-Window($title) {
@@ -90,5 +94,7 @@ public static class DesktopCheck {
     if ($gui -and !$gui.HasExited) { $gui.Kill(); $gui.WaitForExit() }
     if ($board) { $board.BackgroundImage.Dispose(); $board.Dispose() }
     $env:STOCKFISH_PATH = $previous
+    $env:GALLIUM_DRIVER = $previousDriver
+    $env:LIBGL_ALWAYS_SOFTWARE = $previousSoftware
     Remove-Item -LiteralPath $work -Recurse -Force
 }
