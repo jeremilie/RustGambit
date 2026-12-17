@@ -33,6 +33,14 @@ public static class DesktopCheck {
     [DllImport("user32.dll")]
     public static extern bool GetClientRect(IntPtr hwnd, out System.Drawing.Rectangle rect);
     [DllImport("user32.dll")]
+    public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")]
+    public static extern bool ClientToScreen(IntPtr hwnd, ref System.Drawing.Point point);
+    [DllImport("user32.dll")]
+    public static extern IntPtr WindowFromPoint(System.Drawing.Point point);
+    [DllImport("user32.dll")]
+    public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+    [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hwnd, int msg, int key, int pos);
 }
 '@
@@ -75,15 +83,26 @@ public static class DesktopCheck {
             throw "Window missing: $title"
         }
         $panel = Wait-Window 'RustGambit'
+        # Leave the whole fixture visible and bring the panel above the runner console.
+        if (![DesktopCheck]::SetWindowPos($panel, [IntPtr]::Zero, ($board.Right + 20), 40, 0, 0, 1)) {
+            throw 'Cannot position the panel beside the test board'
+        }
         Start-Sleep -Seconds 2
-        $rect = [Drawing.Rectangle]::Empty
-        if (![DesktopCheck]::GetClientRect($panel,[ref]$rect)) { throw 'Missing panel' }
+        $previousPointer = [Windows.Forms.Cursor]::Position
         foreach ($button in 1,3) {
-            $xy = (($rect.Height - 48) -shl 16) + [int]($rect.Width * $button / 4)
-            foreach ($msg in 512,513,514) {
-                [void][DesktopCheck]::PostMessage($panel,$msg,[int]($msg -eq 513),$xy)
-                Start-Sleep -Milliseconds 150
+            # A posted WM_MOUSEMOVE alone leaves the system pointer outside the button.
+            $rect = [Drawing.Rectangle]::Empty
+            if (![DesktopCheck]::GetClientRect($panel,[ref]$rect)) { throw 'Missing panel' }
+            $point = [Drawing.Point]::new([int]($rect.Width * $button / 4), $rect.Height - 48)
+            if (![DesktopCheck]::ClientToScreen($panel,[ref]$point)) { throw 'Cannot locate button' }
+            [Windows.Forms.Cursor]::Position = $point
+            Start-Sleep -Milliseconds 350
+            if ([DesktopCheck]::WindowFromPoint([Windows.Forms.Cursor]::Position) -ne $panel) {
+                throw "Panel is obscured at $point"
             }
+            [DesktopCheck]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+            try { Start-Sleep -Milliseconds 150 }
+            finally { [DesktopCheck]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
             if ($button -eq 1) { Wait-Window 'RustGambit · Moves' }
             else { Wait-Window 'RustGambit · Evaluation' }
         }
@@ -92,6 +111,7 @@ public static class DesktopCheck {
         if (!$gui.WaitForExit(10000) -or $gui.ExitCode) { throw 'GUI did not exit cleanly' }
     }
 } finally {
+    if ($previousPointer) { [Windows.Forms.Cursor]::Position = $previousPointer }
     if ($gui -and !$gui.HasExited) { $gui.Kill(); $gui.WaitForExit() }
     if ($board) { $board.BackgroundImage.Dispose(); $board.Dispose() }
     $env:STOCKFISH_PATH = $previous
