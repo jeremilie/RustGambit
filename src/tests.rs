@@ -206,3 +206,54 @@ fn review_arrows_do_not_interrupt_tracking() {
         Some(Color::White.pawn())
     );
 }
+
+#[test]
+fn colored_knight_arrows_crossing_a_pawn() {
+    let board = frame("start");
+    let area @ Area(x, y, size) = locate(&board, None).unwrap();
+    let cell = size / 8;
+    for color in [
+        [255u8, 165, 0],
+        [255, 35, 35],
+        [0, 185, 45],
+        [25, 100, 255],
+        [175, 40, 255],
+    ] {
+        let mut marked = board.clone();
+        let mut stroke = |dx, dy| {
+            let pixel = marked.get_pixel_mut(x + dx, y + dy);
+            for (p, c) in pixel.0.iter_mut().zip(color) {
+                *p = ((u16::from(*p) * 3 + u16::from(c) * 7) / 10) as u8;
+            }
+        };
+        let mid = cell * 13 / 2;
+        let bend = cell * 11 / 2;
+        for dy in bend..cell * 7 + cell / 8 {
+            for dx in mid - cell / 9..=mid + cell / 9 {
+                stroke(dx, dy);
+            }
+        }
+        for dx in mid - cell..mid {
+            for dy in bend - cell / 9..=bend + cell / 9 {
+                stroke(dx, dy);
+            }
+        }
+        let mut tracker = Tracker::default();
+        for img in [&marked, &board, &marked] {
+            let s = tracker
+                .update(read(img, area))
+                .unwrap_or_else(|| panic!("{color:?}"));
+            assert_eq!(s.pos, Chess::default(), "{color:?}");
+        }
+    }
+}
+
+#[test]
+fn clipped_board_edges() {
+    let img = frame("start");
+    let Area(x, y, size) = locate(&img, None).unwrap();
+    let crop = image::imageops::crop_imm(&img, x + 3, y + 2, size, size).to_image();
+    let area = locate(&crop, None).unwrap();
+    let s = Tracker::default().update(read(&crop, area)).unwrap();
+    assert_eq!(s.pos, Chess::default());
+}

@@ -80,7 +80,8 @@ fn axes(hist: &[u32]) -> Vec<(u32, u32, u32)> {
             }
             let step = (b - a) as f32 / 6.;
             let origin = a as f32 - step;
-            if origin < -4. || b as f32 + step > hist.len() as f32 + 4. {
+            let margin = (step * 0.07).max(4.);
+            if origin < -margin || b as f32 + step > hist.len() as f32 + margin {
                 continue;
             }
             let mut score = 0;
@@ -155,6 +156,7 @@ pub fn locate(img: &RgbImage, prior: Option<Area>) -> Option<Area> {
 #[derive(Clone, Default)]
 pub struct Tile {
     mask: [u64; 23],
+    obscured: [u64; 23],
     pub light: f32,
     texture: f32,
     pub bg: Pixel,
@@ -171,13 +173,15 @@ impl Tile {
         if !self.occupied() && !b.occupied() {
             return 0.;
         }
-        let common: u32 = self
-            .mask
-            .iter()
-            .zip(b.mask)
-            .map(|(x, y)| (x & y).count_ones())
-            .sum();
-        0.70 * (1. - common as f32 / (self.count() + b.count() - common) as f32)
+        // Covered pixels provide no evidence for or against a piece silhouette.
+        let mut common = 0;
+        let mut union = 0;
+        for i in 0..self.mask.len() {
+            let visible = !(self.obscured[i] | b.obscured[i]);
+            common += (self.mask[i] & b.mask[i] & visible).count_ones();
+            union += ((self.mask[i] | b.mask[i]) & visible).count_ones();
+        }
+        0.70 * (1. - common as f32 / union.max(1) as f32)
             + 0.24 * (self.light - b.light).abs()
             + 0.06 * (self.texture - b.texture).abs()
     }
@@ -210,15 +214,15 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
             corners.push(pixel(x, y))
         }
     }
-    // Blue review arrows can span the center of empty squares and run
+    // Colored review arrows can span the center of empty squares and run
     // through two opposite corners. Estimate the background without them.
-    let cyan = |[r, g, b]: Pixel| {
-        b.saturating_sub(r) > 30 && g.saturating_sub(r) > 20 && b >= g.saturating_sub(20)
+    let ink = |[r, g, b]: Pixel| {
+        r.max(g).max(b) - r.min(g).min(b) > 85
+            || b.saturating_sub(r) > 30 && g.saturating_sub(r) > 20 && b >= g.saturating_sub(20)
     };
-    // On blue board themes the square itself can be cyan.
-    let filter_arrow = corners.iter().filter(|&&p| !cyan(p)).count() >= 30;
-    if filter_arrow {
-        corners.retain(|&p| !cyan(p));
+    // Keep saturated board colors and full-square move highlights.
+    if corners.iter().filter(|&&p| !ink(p)).count() >= 30 {
+        corners.retain(|&p| !ink(p));
     }
     let bg = median(corners.clone());
     corners.sort_by_key(|&c| diff(bg, c));
@@ -242,10 +246,15 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
             continue;
         }
         // Include the one-pixel fringe left by triangle downsampling.
-        *p = !filter_arrow
-            || ![(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
-                .into_iter()
-                .any(|(a, b)| cyan(pixel(a, b)));
+        *p = ![(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+            .into_iter()
+            .any(|(a, b)| {
+                let c = pixel(a, b);
+                ink(c) && diff(bg, c) > threshold
+            });
+        if !*p {
+            t.obscured[i / 64] |= 1 << (i % 64);
+        }
     }
     let mut pixels = vec![];
     let (mut l, mut r, mut u, mut d) = (38, 0, 38, 0);
@@ -317,11 +326,44 @@ pub fn read(img: &RgbImage, Area(x, y, s): Area) -> Vec<Tile> {
         352,
         imageops::FilterType::Triangle,
     );
+    // A screenshot may clip a sliver of the first file or rank. Recover
+    // the offset from the seven internal boundaries in the normalized grid.
+    let offset = |vertical: bool| {
+        let mut votes = [0; 7];
+        for edge in 1..8 {
+            for along in 0..352 {
+                let sample = |at| {
+                    if vertical {
+                        board.get_pixel(at, along).0
+                    } else {
+                        board.get_pixel(along, at).0
+                    }
+                };
+                for (j, v) in votes.iter_mut().enumerate() {
+                    let at = edge * 44 + j as u32 - 3;
+                    if diff(sample(at - 1), sample(at)) > 35 {
+                        *v += 1;
+                    }
+                }
+            }
+        }
+        let best = (0..7).max_by_key(|&i| votes[i]).unwrap();
+        if votes[best] > 700 && votes[best] > 2 * votes[3] {
+            best as i32 - 3
+        } else {
+            0
+        }
+    };
+    let dx = offset(true);
+    let dy = offset(false);
     (0..64)
         .map(|i| {
             tile(|a, b| {
                 board
-                    .get_pixel((i % 8 * 44 + a) as u32, (i / 8 * 44 + b) as u32)
+                    .get_pixel(
+                        ((i % 8 * 44 + a) as i32 + dx).clamp(0, 351) as u32,
+                        ((i / 8 * 44 + b) as i32 + dy).clamp(0, 351) as u32,
+                    )
                     .0
             })
         })
