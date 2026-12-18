@@ -210,9 +210,19 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
             corners.push(pixel(x, y))
         }
     }
+    // Blue review arrows can span the center of empty squares and run
+    // through two opposite corners. Estimate the background without them.
+    let cyan = |[r, g, b]: Pixel| {
+        b.saturating_sub(r) > 30 && g.saturating_sub(r) > 20 && b >= g.saturating_sub(20)
+    };
+    // On blue board themes the square itself can be cyan.
+    let filter_arrow = corners.iter().filter(|&&p| !cyan(p)).count() >= 30;
+    if filter_arrow {
+        corners.retain(|&p| !cyan(p));
+    }
     let bg = median(corners.clone());
     corners.sort_by_key(|&c| diff(bg, c));
-    let threshold = diff(bg, corners[66])
+    let threshold = diff(bg, corners[corners.len() * 2 / 3])
         .saturating_mul(2)
         .saturating_add(5)
         .clamp(20, 40);
@@ -227,7 +237,15 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
     }
     let mut fg = [false; 1444];
     for (i, p) in fg.iter_mut().enumerate() {
-        *p = diff(bg, pixel(i % 38 + 3, i / 38 + 3)) > threshold
+        let (x, y) = (i % 38 + 3, i / 38 + 3);
+        if diff(bg, pixel(x, y)) <= threshold {
+            continue;
+        }
+        // Include the one-pixel fringe left by triangle downsampling.
+        *p = !filter_arrow
+            || ![(x, y), (x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                .into_iter()
+                .any(|(a, b)| cyan(pixel(a, b)));
     }
     let mut pixels = vec![];
     let (mut l, mut r, mut u, mut d) = (38, 0, 38, 0);

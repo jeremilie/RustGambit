@@ -166,3 +166,43 @@ fn stockfish() {
         assert!(stop.get());
     }
 }
+
+#[test]
+fn review_arrows_do_not_interrupt_tracking() {
+    let board = frame("start");
+    let area @ Area(x, y, size) = locate(&board, None).unwrap();
+    let mut tracker = Tracker::default();
+    // Alternate between a normal board and marked frames without a delay.
+    for diagonal in [false, true] {
+        let mut marked = board.clone();
+        let cell = size / 8;
+        for dx in cell..6 * cell {
+            let center = if diagonal {
+                cell + dx
+            } else {
+                4 * cell + cell / 2
+            };
+            for dy in center - cell / 9..=center + cell / 9 {
+                if dy < 2 * cell || dy >= 6 * cell {
+                    continue;
+                }
+                let arrow = if parity((dx / cell + 8 * (dy / cell)) as usize) == 0 {
+                    [133, 208, 230]
+                } else {
+                    [90, 177, 188]
+                };
+                marked.put_pixel(x + dx, y + dy, image::Rgb(arrow));
+            }
+        }
+        for img in [&marked, &board, &marked] {
+            let pos = tracker.update(read(img, area)).unwrap();
+            assert_eq!(pos.pos, Chess::default());
+        }
+    }
+    let moved = observe(&mut tracker, "0");
+    assert_eq!(moved.pos.turn(), Color::Black);
+    assert_eq!(
+        moved.pos.board().piece_at(Square::E4),
+        Some(Color::White.pawn())
+    );
+}
