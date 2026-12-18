@@ -257,3 +257,34 @@ fn clipped_board_edges() {
     let s = Tracker::default().update(read(&crop, area)).unwrap();
     assert_eq!(s.pos, Chess::default());
 }
+
+#[test]
+fn last_move_highlights_near_board_edges() {
+    // Two highlights on an outer rank or file obscure four of the seven
+    // intersections used to find its adjacent internal grid line.
+    for edge in [0, 7] {
+        for rotated in [false, true] {
+            let img = image::RgbImage::from_fn(1440, 1440, |x, y| {
+                let (file, rank) = if rotated {
+                    (y / 180, x / 180)
+                } else {
+                    (x / 180, y / 180)
+                };
+                let light = (file + rank) % 2 == 0;
+                let highlighted = rank == edge && matches!(file, 2 | 5);
+                image::Rgb(match (light, highlighted) {
+                    (true, true) => [246, 246, 143],
+                    (false, true) => [187, 202, 76],
+                    (true, false) => [235, 236, 211],
+                    (false, false) => [122, 148, 90],
+                })
+            });
+            let img =
+                image::imageops::resize(&img, 720, 720, image::imageops::FilterType::Triangle);
+            let mut screen = image::RgbImage::new(1000, 840);
+            image::imageops::overlay(&mut screen, &img, 132, 58);
+            let Area(x, y, s) = locate(&screen, None).expect("highlighted board");
+            assert!(x.abs_diff(132) <= 2 && y.abs_diff(58) <= 2 && s.abs_diff(720) <= 2);
+        }
+    }
+}

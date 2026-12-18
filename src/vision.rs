@@ -75,31 +75,37 @@ fn axes(hist: &[u32]) -> Vec<(u32, u32, u32)> {
     let mut out = vec![];
     for &a in &peaks {
         for &b in &peaks {
-            if b < a + 60 {
+            if b < a + 40 {
                 continue;
             }
-            let step = (b - a) as f32 / 6.;
-            let origin = a as f32 - step;
-            let margin = (step * 0.07).max(4.);
-            if origin < -margin || b as f32 + step > hist.len() as f32 + margin {
-                continue;
-            }
-            let mut score = 0;
-            let mut count = 0;
-            for j in 0..7 {
-                let i = (a as f32 + step * j as f32).round() as usize;
-                let v = *hist[i - 2..=i + 2].iter().max().unwrap();
-                if v >= 4 {
-                    count += 1;
-                    score += v.min(45)
+            // A highlight on the first or last rank/file can hide an outer
+            // grid line. Fit the remaining peaks and check all seven lines.
+            for (first, last) in [(1, 7), (2, 7), (1, 6), (2, 6)] {
+                let step = (b - a) as f32 / (last - first) as f32;
+                let origin = a as f32 - first as f32 * step;
+                let margin = (step * 0.07).max(4.);
+                if step < 10. || origin < -margin || origin + 8. * step > hist.len() as f32 + margin
+                {
+                    continue;
                 }
-            }
-            if count >= 5 {
-                out.push((score, origin.round() as u32, (step * 8.).round() as u32))
+                let mut score = 0;
+                let mut count = 0;
+                for j in 1..=7 {
+                    let i = (origin + step * j as f32).round() as usize;
+                    let v = *hist[i - 2..=i + 2].iter().max().unwrap();
+                    if v >= 4 {
+                        count += 1;
+                        score += v.min(45)
+                    }
+                }
+                if count >= 5 {
+                    out.push((score, origin.round() as u32, (step * 8.).round() as u32))
+                }
             }
         }
     }
     out.sort_by(|a, b| b.cmp(a));
+    out.dedup();
     out.truncate(32);
     out
 }
