@@ -260,9 +260,8 @@ fn clipped_board_edges() {
 
 #[test]
 fn last_move_highlights_near_board_edges() {
-    // Two highlights on an outer rank or file obscure four of the seven
-    // intersections used to find its adjacent internal grid line.
-    for edge in [0, 7] {
+    // An inner highlight pair can obscure two adjacent grid lines.
+    for edge in [0, 1, 6, 7] {
         for rotated in [false, true] {
             let img = image::RgbImage::from_fn(1440, 1440, |x, y| {
                 let (file, rank) = if rotated {
@@ -271,7 +270,8 @@ fn last_move_highlights_near_board_edges() {
                     (x / 180, y / 180)
                 };
                 let light = (file + rank) % 2 == 0;
-                let highlighted = rank == edge && matches!(file, 2 | 5);
+                let highlighted =
+                    (rank == edge && matches!(file, 1 | 3)) || (rank == 5 && file == 5);
                 image::Rgb(match (light, highlighted) {
                     (true, true) => [246, 246, 143],
                     (false, true) => [187, 202, 76],

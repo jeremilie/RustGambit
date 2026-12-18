@@ -78,9 +78,9 @@ fn axes(hist: &[u32]) -> Vec<(u32, u32, u32)> {
             if b < a + 40 {
                 continue;
             }
-            // A highlight on the first or last rank/file can hide an outer
-            // grid line. Fit the remaining peaks and check all seven lines.
-            for (first, last) in [(1, 7), (2, 7), (1, 6), (2, 6)] {
+            // Last-move and selection highlights can obscure both outer
+            // lines on one side. Try all spans covering at least five lines.
+            for (first, last) in [(1, 7), (2, 7), (1, 6), (2, 6), (1, 5), (3, 7)] {
                 let step = (b - a) as f32 / (last - first) as f32;
                 let origin = a as f32 - first as f32 * step;
                 let margin = (step * 0.07).max(4.);
@@ -88,7 +88,8 @@ fn axes(hist: &[u32]) -> Vec<(u32, u32, u32)> {
                 {
                     continue;
                 }
-                let mut score = 0;
+                // Prefer longer baselines when the peak evidence is tied.
+                let mut score = last - first;
                 let mut count = 0;
                 for j in 1..=7 {
                     let i = (origin + step * j as f32).round() as usize;
@@ -245,6 +246,20 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
             t.mark.push(u8::from(diff(bg, pixel(x, y)) > 25))
         }
     }
+    // The dark border of a green guide can look like a piece on its own.
+    // Expand the green mask three pixels to cover the antialiased border.
+    let mut guide_outline = [0u64; 44];
+    for y in 0usize..44 {
+        for x in 0usize..44 {
+            let c @ [r, g, b] = pixel(x, y);
+            if g.saturating_sub(r) > 48 && g.saturating_sub(b) > 32 && diff(bg, c) > threshold {
+                let band = (0x7fu64 << x) >> 3;
+                for row in &mut guide_outline[y.saturating_sub(3)..=(y + 3).min(43)] {
+                    *row |= band;
+                }
+            }
+        }
+    }
     let mut fg = [false; 1444];
     for (i, p) in fg.iter_mut().enumerate() {
         let (x, y) = (i % 38 + 3, i / 38 + 3);
@@ -258,6 +273,7 @@ fn tile(pixel: impl Fn(usize, usize) -> Pixel) -> Tile {
                 let c = pixel(a, b);
                 ink(c) && diff(bg, c) > threshold
             });
+        *p &= guide_outline[y] & (1 << x) == 0;
         if !*p {
             t.obscured[i / 64] |= 1 << (i % 64);
         }
@@ -332,11 +348,12 @@ pub fn read(img: &RgbImage, Area(x, y, s): Area) -> Vec<Tile> {
         352,
         imageops::FilterType::Triangle,
     );
-    // A screenshot may clip a sliver of the first file or rank. Recover
-    // the offset from the seven internal boundaries in the normalized grid.
+    // A clipped edge stretches the normalized grid. Measure each internal
+    // boundary separately so the far side can have a different offset.
     let offset = |vertical: bool| {
-        let mut votes = [0; 7];
+        let mut shifts = [0; 7];
         for edge in 1..8 {
+            let mut votes = [0; 7];
             for along in 0..352 {
                 let sample = |at| {
                     if vertical {
@@ -352,13 +369,12 @@ pub fn read(img: &RgbImage, Area(x, y, s): Area) -> Vec<Tile> {
                     }
                 }
             }
+            let best = (0..7).max_by_key(|&i| votes[i]).unwrap();
+            if votes[best] > 100 && votes[best] > 2 * votes[3] {
+                shifts[edge as usize - 1] = best as i32 - 3;
+            }
         }
-        let best = (0..7).max_by_key(|&i| votes[i]).unwrap();
-        if votes[best] > 700 && votes[best] > 2 * votes[3] {
-            best as i32 - 3
-        } else {
-            0
-        }
+        shifts
     };
     let dx = offset(true);
     let dy = offset(false);
@@ -367,8 +383,8 @@ pub fn read(img: &RgbImage, Area(x, y, s): Area) -> Vec<Tile> {
             tile(|a, b| {
                 board
                     .get_pixel(
-                        ((i % 8 * 44 + a) as i32 + dx).clamp(0, 351) as u32,
-                        ((i / 8 * 44 + b) as i32 + dy).clamp(0, 351) as u32,
+                        ((i % 8 * 44 + a) as i32 + dx[(i % 8).min(6)]).clamp(0, 351) as u32,
+                        ((i / 8 * 44 + b) as i32 + dy[(i / 8).min(6)]).clamp(0, 351) as u32,
                     )
                     .0
             })
